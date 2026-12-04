@@ -87,7 +87,7 @@ numero,nombre,descripcion
 Reglas:
 
 - Separador coma o punto y coma; se toleran BOM, saltos de línea Windows (`\r\n`) y campos entre comillas (`"Hola, mundo"`).
-- `numero`: entero 1–25, sin duplicados. Filas con otro número se **rechazan**.
+- `numero`: entero 1–99, sin duplicados. Filas con otro número se **rechazan**.
 - `nombre` obligatorio (máx. 100); `descripcion` máx. 255.
 - Archivos de Excel en ANSI (Windows‑1252) se convierten solos a UTF‑8.
 - Máximo 256 KB. El servidor vuelve a validar todo (no confía en el cliente).
@@ -127,14 +127,14 @@ El PIN viaja en la cabecera `X-PIN`. Todas las respuestas de escritura devuelven
 - **El ganador se elige en el navegador** al pulsar GIRAR y se guarda de inmediato como ronda *pendiente* (`girar.php`); la ruleta gira sin parar y solo frena (4–6 s, exactamente en ese número) cuando el operador asigna el premio o pulsa NUEVA RONDA. El operador ya ve el número en su teléfono mientras la ruleta gira. El servidor rechaza un giro si ya hay una ronda pendiente.
 - **NUEVA RONDA** elimina la ronda *pendiente* sin asignar y deja `ronda_activa = 0`; las rondas ya asignadas se conservan para el historial.
 - **Tras asignar**, la tablet permite girar de nuevo sin pulsar NUEVA RONDA (solo se bloquea mientras hay una ronda *pendiente*).
-- **Cantidad de segmentos:** igual al número de premios cargados (hasta 25) más las casillas sin premio; un CSV puede traer menos de 25 filas.
+- **Cantidad de segmentos:** igual al número de premios cargados (de 1 a 99) más las casillas sin premio. La ruleta es dinámica: si importas un CSV con 26 filas, pasa sola a 26 casillas (en ≤ 2 s, sin recargar).
 - **Seguridad mínima:** el PIN está en la tabla `config` en texto plano y se envía por HTTP en la red local; es una barrera simple, no seguridad fuerte. `girar.php` y `estado.php` no piden PIN (los usa la tablet). Para uso en Internet, sirve todo por HTTPS.
 - **Estados "pendiente/asignado"** son los únicos del enum; "sin ronda" se representa con `ronda_activa = 0`.
 - **Sin PHP** el navegador no puede hablar con MySQL; si tu hosting no permite PHP, habría que reimplementar los mismos seis endpoints en otro lenguaje de servidor con el mismo contrato JSON.
 
 ## Casillas "sin premio"
 
-Además de los premios (1–25), la ruleta añade casillas **SIN PREMIO** (se dibujan en gris con ×) repartidas a intervalos regulares. **Por defecto son 0** (la ruleta muestra solo los 25 premios); se activan con:
+Además de los premios, la ruleta añade casillas **SIN PREMIO** (se dibujan en gris con ×) repartidas a intervalos regulares. **Por defecto son 0** (la ruleta muestra solo los premios cargados); se activan con:
 
 ```sql
 UPDATE config SET valor = '5' WHERE clave = 'segmentos_sin_premio';   -- 0 las quita
@@ -164,6 +164,6 @@ numero,nombre,descripcion,ganador
 - Ejemplo: `datos/premios_ejemplo_con_ganador.csv`.
 - La columna `premios.ganador` se crea sola en la BD la primera vez que la API se conecta (o ejecuta `migracion_ganador.sql`).
 
-## Numeración 1–25
+## Cantidad de premios (dinámica)
 
-Los premios van del **1 al 25** (antes 0–20). La API quita sola la restricción antigua de la BD la primera vez que se conecta. Los premios que ya tengas cargados con el número 0 desaparecen al importar un CSV con 1–25 (el importador reemplaza la lista).
+La ruleta tiene **tantas casillas como premios haya en el CSV importado** (números del **1 al 99**). Si cargas 26 premios, la ruleta muestra 26 casillas; si cargas 30, muestra 30. No hay que tocar código ni la BD: la API quita sola la restricción antigua (1–25) la primera vez que se conecta (`esquema_version` 5). El importador reemplaza la lista, así que los números que no vengan en el CSV desaparecen de la ruleta.

@@ -14,7 +14,7 @@ DROP TABLE IF EXISTS premios;
 DROP TABLE IF EXISTS config;
 
 -- ---------------------------------------------------------------------
--- premios: un registro por número de la ruleta (1-25).
+-- premios: un registro por número de la ruleta (1-99; la ruleta tiene tantas casillas como premios).
 --   ganador_ronda = id de la ronda en la que se entregó el premio.
 -- ---------------------------------------------------------------------
 CREATE TABLE premios (
@@ -28,7 +28,7 @@ CREATE TABLE premios (
   actualizado_en TIMESTAMP        NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   PRIMARY KEY (id),
   UNIQUE KEY uq_premios_numero (numero),
-  CONSTRAINT chk_premios_numero CHECK (numero BETWEEN 1 AND 25)  -- se aplica en MySQL 8.0.16+
+  CONSTRAINT chk_premios_numero CHECK (numero BETWEEN 1 AND 99)  -- se aplica en MySQL 8.0.16+
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- ---------------------------------------------------------------------
@@ -61,7 +61,7 @@ CREATE TABLE config (
 INSERT INTO config (clave, valor) VALUES
   ('ronda_activa', '0'),
   ('segmentos_sin_premio', '0'),   -- casillas SIN PREMIO extra en la ruleta (0 = solo premios)
-  ('esquema_version', '4'),        -- versión del esquema (la API migra sola si es menor)
+  ('esquema_version', '5'),        -- versión del esquema (la API migra sola si es menor)
   ('pin',         '1234');   -- CÁMBIALO:  UPDATE config SET valor='9876' WHERE clave='pin';
 
 -- ---------------------------------------------------------------------

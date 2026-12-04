@@ -14,7 +14,7 @@ header('Cache-Control: no-store, max-age=0');
 header('X-Content-Type-Options: nosniff');
 
 const NUMERO_MIN = 1;
-const NUMERO_MAX = 25;
+const NUMERO_MAX = 99;   // la ruleta tiene tantas casillas como premios cargados (hasta 99)
 
 /** Error controlado de la API con su código HTTP. */
 class ApiError extends RuntimeException
@@ -98,7 +98,7 @@ function db(): PDO
         error_log('[ruleta] Conexión MySQL fallida: ' . $e->getMessage());
         throw new ApiError(500, 'No se pudo conectar a la base de datos. Revisa api/config.php.');
     }
-    asegurar_version_4($pdo);
+    asegurar_version_5($pdo);
     return $pdo;
 }
 
@@ -164,13 +164,42 @@ function asegurar_version_4(PDO $pdo): void
             $pdo->exec('DELETE FROM rondas');
             $pdo->exec('DELETE FROM premios');
             $ins = $pdo->prepare('INSERT INTO premios (numero, nombre, descripcion) VALUES (?, ?, ?)');
-            for ($n = NUMERO_MIN; $n <= NUMERO_MAX; $n++) {
+            for ($n = 1; $n <= 25; $n++) {
                 $ins->execute([$n, 'Premio ' . $n, 'Descripción del premio ' . $n]);
             }
             cfg_set($pdo, 'ronda_activa', '0');
         }
         cfg_set($pdo, 'esquema_version', '4');
     });
+}
+
+/**
+ * Migración v5 (una sola vez): la cantidad de premios ya no es fija.
+ * Quita la restricción CHECK de la columna numero (que limitaba a 1–25); el rango
+ * permitido (NUMERO_MIN–NUMERO_MAX) lo valida la API al importar el CSV.
+ */
+function asegurar_version_5(PDO $pdo): void
+{
+    if (cfg_get($pdo, 'esquema_version') === '5') {
+        return;
+    }
+    asegurar_version_4($pdo);
+
+    try {
+        $st = $pdo->query("SELECT COUNT(*) FROM information_schema.CHECK_CONSTRAINTS
+                           WHERE CONSTRAINT_SCHEMA = DATABASE() AND CONSTRAINT_NAME = 'chk_premios_numero'");
+        if ((int)$st->fetchColumn() > 0) {
+            try {
+                $pdo->exec('ALTER TABLE premios DROP CONSTRAINT chk_premios_numero'); // MySQL 8.0.19+ / MariaDB
+            } catch (PDOException $e) {
+                $pdo->exec('ALTER TABLE premios DROP CHECK chk_premios_numero');      // MySQL 8.0.16–8.0.18
+            }
+        }
+    } catch (PDOException $e) {
+        // MySQL 5.7 no tiene CHECK_CONSTRAINTS (y tampoco aplica los CHECK): nada que hacer.
+        error_log('[ruleta] Migración v5 CHECK omitida: ' . $e->getMessage());
+    }
+    cfg_set($pdo, 'esquema_version', '5');
 }
 
 /** Ejecuta $fn dentro de una transacción (rollback automático si falla). */
@@ -380,7 +409,7 @@ function parse_premios_csv(string $text): array
         if (count($r) < 2)               { $motivo = 'Faltan columnas (se esperan ' . $columnas . ').'; }
         elseif (count($r) > $columnas)           { $motivo = 'Sobran columnas: si el texto lleva comas, enciérralo entre comillas.'; }
         elseif (preg_match('/^\d{1,2}$/', $numero) !== 1 || (int)$numero < NUMERO_MIN || (int)$numero > NUMERO_MAX) {
-                                           $motivo = 'Número inválido o fuera de 1–25.'; }
+                                           $motivo = 'Número inválido o fuera de ' . NUMERO_MIN . '–' . NUMERO_MAX . '.'; }
         elseif (isset($vistos[(int)$numero])) { $motivo = 'Número duplicado.'; }
         elseif ($nombre === '')          { $motivo = 'El nombre está vacío.'; }
         elseif (ulen($nombre) > 100)     { $motivo = 'El nombre supera 100 caracteres.'; }
