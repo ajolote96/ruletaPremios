@@ -78,16 +78,16 @@ Formato exacto, con encabezado:
 
 ```csv
 numero,nombre,descripcion
-0,Premio 0,Descripción del premio 0
 1,Premio 1,Descripción del premio 1
+2,Premio 2,Descripción del premio 2
 ...
-20,Premio 20,Descripción del premio 20
+21,Premio 21,Descripción del premio 21
 ```
 
 Reglas:
 
 - Separador coma o punto y coma; se toleran BOM, saltos de línea Windows (`\r\n`) y campos entre comillas (`"Hola, mundo"`).
-- `numero`: entero 0–20, sin duplicados. Filas con otro número se **rechazan**.
+- `numero`: entero 1–21, sin duplicados. Filas con otro número se **rechazan**.
 - `nombre` obligatorio (máx. 100); `descripcion` máx. 255.
 - Archivos de Excel en ANSI (Windows‑1252) se convierten solos a UTF‑8.
 - Máximo 256 KB. El servidor vuelve a validar todo (no confía en el cliente).
@@ -134,7 +134,7 @@ El PIN viaja en la cabecera `X-PIN`. Todas las respuestas de escritura devuelven
 
 ## Casillas "sin premio"
 
-Además de los premios (0–20), la ruleta añade casillas **SIN PREMIO** (se dibujan en gris con ×) repartidas a intervalos regulares. Por defecto son **3**; se cambia con:
+Además de los premios (1–21), la ruleta añade casillas **SIN PREMIO** (se dibujan en gris con ×) repartidas a intervalos regulares. Por defecto son **3**; se cambia con:
 
 ```sql
 UPDATE config SET valor = '5' WHERE clave = 'segmentos_sin_premio';   -- 0 las quita
@@ -154,7 +154,7 @@ El CSV acepta una cuarta columna **`ganador`** con el nombre de la persona que r
 
 ```csv
 numero,nombre,descripcion,ganador
-0,Premio 0,Descripción del premio 0,Ganador 0
+1,Premio 1,Descripción del premio 1,Ganador 1
 7,Premio 7,Descripción del premio 7,Ana López
 ```
 
@@ -163,3 +163,7 @@ numero,nombre,descripcion,ganador
 - **Tablet:** al asignarse, debajo del premio aparece "¡Felicidades, Ana López!" y el historial muestra "Premio 7 · Ana López".
 - Ejemplo: `datos/premios_ejemplo_con_ganador.csv`.
 - La columna `premios.ganador` se crea sola en la BD la primera vez que la API se conecta (o ejecuta `migracion_ganador.sql`).
+
+## Numeración 1–21
+
+Los premios van del **1 al 21** (antes 0–20). La API quita sola la restricción antigua de la BD la primera vez que se conecta. Los premios que ya tengas cargados con el número 0 desaparecen al importar un CSV con 1–21 (el importador reemplaza la lista).

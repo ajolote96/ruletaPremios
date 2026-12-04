@@ -13,8 +13,8 @@ header('Content-Type: application/json; charset=utf-8');
 header('Cache-Control: no-store, max-age=0');
 header('X-Content-Type-Options: nosniff');
 
-const NUMERO_MIN = 0;
-const NUMERO_MAX = 20;
+const NUMERO_MIN = 1;
+const NUMERO_MAX = 21;
 
 /** Error controlado de la API con su código HTTP. */
 class ApiError extends RuntimeException
@@ -103,15 +103,39 @@ function db(): PDO
 }
 
 /**
- * Migración automática: añade la columna premios.ganador (nombre del ganador) si aún no existe,
- * para que el sitio no falle si se despliega antes de ejecutar migracion_ganador.sql.
+ * Migración automática (una sola vez; queda marcada en config.esquema_version = '2'):
+ *  - añade la columna premios.ganador si aún no existe,
+ *  - quita la restricción CHECK antigua (números 0–20) para permitir los premios 1–21.
+ * Así el sitio no falla si se despliega antes de ejecutar las migraciones a mano.
  */
 function asegurar_esquema(PDO $pdo): void
 {
+    if (cfg_get($pdo, 'esquema_version') === '2') {
+        return;
+    }
+
     $st = $pdo->query("SHOW COLUMNS FROM premios LIKE 'ganador'");
     if ($st->fetch() === false) {
         $pdo->exec("ALTER TABLE premios ADD COLUMN ganador VARCHAR(100) NOT NULL DEFAULT '' AFTER descripcion");
     }
+
+    try {
+        $st = $pdo->query("SELECT COUNT(*) FROM information_schema.CHECK_CONSTRAINTS
+                           WHERE CONSTRAINT_SCHEMA = DATABASE() AND CONSTRAINT_NAME = 'chk_premios_numero'
+                             AND CHECK_CLAUSE LIKE '%20%'");
+        if ((int)$st->fetchColumn() > 0) {
+            try {
+                $pdo->exec('ALTER TABLE premios DROP CONSTRAINT chk_premios_numero'); // MySQL 8.0.19+ / MariaDB
+            } catch (PDOException $e) {
+                $pdo->exec('ALTER TABLE premios DROP CHECK chk_premios_numero');      // MySQL 8.0.16–8.0.18
+            }
+        }
+    } catch (PDOException $e) {
+        // MySQL 5.7 no tiene CHECK_CONSTRAINTS (y tampoco aplica los CHECK): nada que hacer.
+        error_log('[ruleta] Migración CHECK omitida: ' . $e->getMessage());
+    }
+
+    cfg_set($pdo, 'esquema_version', '2');
 }
 
 /** Ejecuta $fn dentro de una transacción (rollback automático si falla). */
@@ -320,7 +344,7 @@ function parse_premios_csv(string $text): array
         if (count($r) < 2)               { $motivo = 'Faltan columnas (se esperan ' . $columnas . ').'; }
         elseif (count($r) > $columnas)           { $motivo = 'Sobran columnas: si el texto lleva comas, enciérralo entre comillas.'; }
         elseif (preg_match('/^\d{1,2}$/', $numero) !== 1 || (int)$numero < NUMERO_MIN || (int)$numero > NUMERO_MAX) {
-                                           $motivo = 'Número inválido o fuera de 0–20.'; }
+                                           $motivo = 'Número inválido o fuera de 1–21.'; }
         elseif (isset($vistos[(int)$numero])) { $motivo = 'Número duplicado.'; }
         elseif ($nombre === '')          { $motivo = 'El nombre está vacío.'; }
         elseif (ulen($nombre) > 100)     { $motivo = 'El nombre supera 100 caracteres.'; }
