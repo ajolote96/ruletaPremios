@@ -134,10 +134,11 @@ El PIN viaja en la cabecera `X-PIN`. Todas las respuestas de escritura devuelven
 
 ## Casillas "sin premio"
 
-Además de los premios, la ruleta añade casillas **SIN PREMIO** (se dibujan en gris con ×) repartidas a intervalos regulares. **Por defecto son 0** (la ruleta muestra solo los premios cargados); se activan con:
+Además de los premios, la ruleta añade casillas grises con la leyenda **NO PREMIO**, repartidas a intervalos regulares. **Por defecto hay una cada 5 premios** (`segmentos_sin_premio = 'auto'`): 25 premios → 5 casillas NO PREMIO (30 en total); 26 premios → 5 (31 en total). Se ajusta solo al importar otro CSV. Para fijar otra cantidad:
 
 ```sql
-UPDATE config SET valor = '5' WHERE clave = 'segmentos_sin_premio';   -- 0 las quita
+UPDATE config SET valor = '3' WHERE clave = 'segmentos_sin_premio';      -- 0 las quita
+UPDATE config SET valor = 'auto' WHERE clave = 'segmentos_sin_premio';   -- vuelve a una cada 5
 ```
 
 El **operador decide el resultado** desde el teléfono mientras la ruleta gira: **1)** pulsa "SÍ, GANA PREMIO" o "NO, SIN PREMIO"; **2)** si es SÍ, elige el premio de la lista y pulsa ASIGNAR PREMIO (la ruleta frena en el número de ese premio); si es NO, pulsa CONFIRMAR: SIN PREMIO (frena en una casilla gris). Ya no hay número al azar.

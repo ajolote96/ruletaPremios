@@ -98,7 +98,7 @@ function db(): PDO
         error_log('[ruleta] Conexión MySQL fallida: ' . $e->getMessage());
         throw new ApiError(500, 'No se pudo conectar a la base de datos. Revisa api/config.php.');
     }
-    asegurar_version_5($pdo);
+    asegurar_version_6($pdo);
     return $pdo;
 }
 
@@ -202,6 +202,17 @@ function asegurar_version_5(PDO $pdo): void
     cfg_set($pdo, 'esquema_version', '5');
 }
 
+/** Migración v6 (una sola vez): casillas NO PREMIO automáticas (una cada 5 premios). */
+function asegurar_version_6(PDO $pdo): void
+{
+    if (cfg_get($pdo, 'esquema_version') === '6') {
+        return;
+    }
+    asegurar_version_5($pdo);
+    cfg_set($pdo, 'segmentos_sin_premio', 'auto');
+    cfg_set($pdo, 'esquema_version', '6');
+}
+
 /** Ejecuta $fn dentro de una transacción (rollback automático si falla). */
 function in_transaction(PDO $pdo, callable $fn)
 {
@@ -249,12 +260,16 @@ function lock_ronda_activa(PDO $pdo): int
 
 /**
  * Cantidad de casillas "sin premio" que se añaden a la ruleta (config 'segmentos_sin_premio').
- * Por defecto 0 (solo premios); rango 0–21. Se cambia con: UPDATE config SET valor='5' WHERE clave='segmentos_sin_premio';
+ * Por defecto 'auto' = una casilla NO PREMIO cada 5 premios (26 premios → 5 casillas).
+ * Un número fija la cantidad: UPDATE config SET valor='0' WHERE clave='segmentos_sin_premio';
  */
-function segmentos_sin_premio(PDO $pdo): int
+function segmentos_sin_premio(PDO $pdo, int $nPremios): int
 {
     $v = cfg_get($pdo, 'segmentos_sin_premio');
-    return $v === null ? 0 : max(0, min(21, (int)$v));
+    if ($v === null || $v === 'auto') {
+        return intdiv($nPremios, 5);
+    }
+    return max(0, min(99, (int)$v));
 }
 
 /** Valida el PIN del operador (cabecera X-PIN o campo "pin" del JSON). 401 si falla. */
@@ -329,7 +344,7 @@ function build_estado(PDO $pdo): array
             'numero_ganador' => $sin ? null : (int)$h['numero_ganador'],
             'sin_premio'     => $sin,
             'premio_numero'  => $sin ? null : (int)$h['premio_numero'],
-            'premio_nombre'  => $sin ? 'Sin premio' : (string)$h['premio_nombre'],
+            'premio_nombre'  => $sin ? 'No premio' : (string)$h['premio_nombre'],
             'premio_ganador' => $sin ? '' : (string)$h['premio_ganador'],
         ];
     }
@@ -341,7 +356,7 @@ function build_estado(PDO $pdo): array
         'ronda_activa'    => $ronda ? (int)$ronda['id'] : null,
         'numero_ganador'  => ($ronda && !$sinPremio && $ronda['numero_ganador'] !== null) ? (int)$ronda['numero_ganador'] : null,
         'sin_premio'      => $sinPremio,                       // la ronda actual salió en un segmento sin premio
-        'segmentos_sin_premio' => segmentos_sin_premio($pdo),  // casillas sin premio que se añaden a la ruleta
+        'segmentos_sin_premio' => segmentos_sin_premio($pdo, count($premios)),  // casillas sin premio que se añaden a la ruleta
         'estado'          => $ronda ? $ronda['estado'] : null, // 'pendiente' | 'asignado' | null
         'premio_asignado' => $premioAsignado,
         'premios'         => $premios,

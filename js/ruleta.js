@@ -105,17 +105,21 @@
 
     // Números
     const fs = Math.max(12, Math.min(R * 0.14, (TWO_PI * R * 0.8 / n) * 0.62));
+    // Leyenda "NO PREMIO" (a lo largo del radio; más pequeña para que quepa)
+    const fsV = Math.max(9, Math.min(fs * 0.6, R * 0.075));
     ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
-    ctx.font = '800 ' + fs + 'px system-ui, -apple-system, "Segoe UI", sans-serif';
     ctx.lineJoin = 'round';
     for (let i = 0; i < n; i++) {
       ctx.save();
       ctx.translate(c, c);
       ctx.rotate(S.rotation + (i + 0.5) * seg - Math.PI / 2);
-      const txt = S.segs[i].vacio ? '×' : String(S.segs[i].numero);
-      ctx.lineWidth = fs * 0.2; ctx.strokeStyle = 'rgba(0,0,0,.55)';
-      ctx.strokeText(txt, R * 0.93, 0);
-      ctx.fillStyle = '#fff'; ctx.fillText(txt, R * 0.93, 0);
+      const vacio = S.segs[i].vacio;
+      const f = vacio ? fsV : fs;
+      ctx.font = '800 ' + f + 'px system-ui, -apple-system, "Segoe UI", sans-serif';
+      const txt = vacio ? 'NO PREMIO' : String(S.segs[i].numero);
+      ctx.lineWidth = f * 0.2; ctx.strokeStyle = 'rgba(0,0,0,.55)';
+      ctx.strokeText(txt, R * 0.93, 0, R * 0.78);
+      ctx.fillStyle = '#fff'; ctx.fillText(txt, R * 0.93, 0, R * 0.78);
       ctx.restore();
     }
 
@@ -317,7 +321,7 @@
     const sin = !!s.sin_premio;
     const confirmado = s.estado === 'asignado';
     const sinDecidir = s.estado === 'pendiente';   // (solo al recargar la página a mitad de una ronda)
-    el.resNum.textContent = sin ? 'SIN PREMIO' : (sinDecidir ? '…' : s.numero_ganador);
+    el.resNum.textContent = sin ? 'NO PREMIO' : (sinDecidir ? '…' : s.numero_ganador);
     el.resNum.classList.toggle('texto', sin);
     el.resLabel.textContent = sin || sinDecidir ? 'Resultado' : 'Número ganador';
     el.resPremio.classList.toggle('hidden', !asignado);
