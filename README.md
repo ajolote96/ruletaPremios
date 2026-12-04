@@ -160,7 +160,7 @@ numero,nombre,descripcion,ganador
 
 - Es opcional: los CSV de 3 columnas siguen funcionando (el ganador queda vacío). Máximo 100 caracteres.
 - **Teléfono:** cada tarjeta muestra "Ganador: …" y, al elegir el premio, la barra inferior dice "Seleccionado: N.º 7 · Premio 7 · Ganador: Ana López".
-- **Tablet:** al asignarse, debajo del premio aparece "¡Felicidades, Ana López!" y el historial muestra "Premio 7 · Ana López".
+- **Tablet:** NO muestra el nombre del ganador ni la descripción del premio (solo número y nombre del premio). El ganador solo se ve en el teléfono del operador.
 - Ejemplo: `datos/premios_ejemplo_con_ganador.csv`.
 - La columna `premios.ganador` se crea sola en la BD la primera vez que la API se conecta (o ejecuta `migracion_ganador.sql`).
 

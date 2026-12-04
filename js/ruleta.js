@@ -295,7 +295,7 @@
       const li = document.createElement('li');
       const n = document.createElement('span'); n.className = 'h-num'; n.textContent = r.sin_premio ? '×' : r.numero_ganador;
       const t = document.createElement('span'); t.className = 'h-txt';
-      t.textContent = r.premio_nombre + (r.premio_ganador ? ' · ' + r.premio_ganador : '');
+      t.textContent = r.premio_nombre;   // en la tablet solo el nombre del premio
       li.append(n, t);
       el.histList.append(li);
     });
@@ -317,7 +317,9 @@
     el.resNum.classList.toggle('texto', sin);
     el.resLabel.textContent = sin || sinDecidir ? 'Resultado' : 'Número ganador';
     el.resPremio.classList.toggle('hidden', !asignado);
-    el.resDesc.classList.toggle('hidden', !asignado || !s.premio_asignado.descripcion);
+    // En la tablet NO se muestran la descripción del premio ni el nombre del ganador
+    el.resDesc.classList.add('hidden');
+    el.resGanador.classList.add('hidden');
     // Ronda sin premio: el mensaje se queda; con premio: se oculta al asignar
     el.resMsg.classList.toggle('hidden', sin ? false : !!asignado);
     if (sin) {
@@ -327,12 +329,7 @@
     }
     if (asignado) {
       el.resPremio.textContent = s.premio_asignado.nombre;
-      el.resDesc.textContent = s.premio_asignado.descripcion;
     }
-    // Nombre del ganador (columna opcional del CSV)
-    const ganador = asignado ? (s.premio_asignado.ganador || '') : '';
-    el.resGanador.classList.toggle('hidden', !ganador);
-    el.resGanador.textContent = ganador ? '¡Felicidades, ' + ganador + '!' : '';
     el.overlay.classList.remove('hidden');
 
     if (key !== S.shownKey) {
