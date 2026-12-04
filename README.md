@@ -1,5 +1,8 @@
 # Ruleta de premios
 
+
+hola
+
 Dos páginas sincronizadas por MySQL (vía PHP + PDO) con polling cada 1,2 s:
 
 | Página | Archivo | Dispositivo | Quién la usa |
