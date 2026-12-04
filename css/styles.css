@@ -305,3 +305,8 @@ dialog.menu { padding: 0; }
 .menu-item-peligro .menu-titulo { color: #ffb4b4; }
 
 .conf-texto { margin: 4px 0 16px; color: var(--muted); line-height: 1.4; }
+
+/* Nombre del ganador */
+.res-ganador { font-size: clamp(32px, 6vmin, 72px); font-weight: 800; color: var(--ok); }
+.p-ganador { font-size: 15px; font-weight: 700; color: var(--ok); }
+.is-entregado .p-ganador { color: #aab1c9; }

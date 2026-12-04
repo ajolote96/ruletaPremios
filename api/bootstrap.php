@@ -98,7 +98,20 @@ function db(): PDO
         error_log('[ruleta] Conexión MySQL fallida: ' . $e->getMessage());
         throw new ApiError(500, 'No se pudo conectar a la base de datos. Revisa api/config.php.');
     }
+    asegurar_esquema($pdo);
     return $pdo;
+}
+
+/**
+ * Migración automática: añade la columna premios.ganador (nombre del ganador) si aún no existe,
+ * para que el sitio no falle si se despliega antes de ejecutar migracion_ganador.sql.
+ */
+function asegurar_esquema(PDO $pdo): void
+{
+    $st = $pdo->query("SHOW COLUMNS FROM premios LIKE 'ganador'");
+    if ($st->fetch() === false) {
+        $pdo->exec("ALTER TABLE premios ADD COLUMN ganador VARCHAR(100) NOT NULL DEFAULT '' AFTER descripcion");
+    }
 }
 
 /** Ejecuta $fn dentro de una transacción (rollback automático si falla). */
@@ -182,13 +195,14 @@ function build_estado(PDO $pdo): array
 {
     // Premios (ordenados por número)
     $premios = [];
-    foreach ($pdo->query('SELECT id, numero, nombre, descripcion, entregado, ganador_ronda
+    foreach ($pdo->query('SELECT id, numero, nombre, descripcion, ganador, entregado, ganador_ronda
                           FROM premios ORDER BY numero')->fetchAll() as $r) {
         $premios[] = [
             'id'            => (int)$r['id'],
             'numero'        => (int)$r['numero'],
             'nombre'        => (string)$r['nombre'],
             'descripcion'   => (string)$r['descripcion'],
+            'ganador'       => (string)$r['ganador'],      // nombre de la persona (columna opcional del CSV)
             'entregado'     => (int)$r['entregado'] === 1,
             'ganador_ronda' => $r['ganador_ronda'] === null ? null : (int)$r['ganador_ronda'],
         ];
@@ -216,7 +230,7 @@ function build_estado(PDO $pdo): array
     // Últimas 5 rondas ya asignadas
     $historial = [];
     // (LEFT JOIN: las rondas "sin premio" no tienen premio vinculado)
-    $rows = $pdo->query("SELECT r.id, r.numero_ganador, r.sin_premio, p.numero AS premio_numero, p.nombre AS premio_nombre
+    $rows = $pdo->query("SELECT r.id, r.numero_ganador, r.sin_premio, p.numero AS premio_numero, p.nombre AS premio_nombre, p.ganador AS premio_ganador
                          FROM rondas r LEFT JOIN premios p ON p.id = r.premio_id
                          WHERE r.estado = 'asignado' AND (r.premio_id IS NOT NULL OR r.sin_premio = 1)
                          ORDER BY r.id DESC LIMIT 5")->fetchAll();
@@ -228,6 +242,7 @@ function build_estado(PDO $pdo): array
             'sin_premio'     => $sin,
             'premio_numero'  => $sin ? null : (int)$h['premio_numero'],
             'premio_nombre'  => $sin ? 'Sin premio' : (string)$h['premio_nombre'],
+            'premio_ganador' => $sin ? '' : (string)$h['premio_ganador'],
         ];
     }
 
@@ -248,7 +263,7 @@ function build_estado(PDO $pdo): array
 
 /**
  * Parsea y valida el texto de un CSV de premios.
- * Devuelve ['validas' => [[numero,nombre,descripcion],...], 'rechazadas' => [['fila'=>n,'motivo'=>'...'],...]].
+ * Devuelve ['validas' => [[numero,nombre,descripcion,ganador],...], 'rechazadas' => [['fila'=>n,'motivo'=>'...'],...]].
  * Lanza ApiError(422) si el encabezado es incorrecto o el archivo está vacío.
  * Tolera BOM, saltos de línea Windows/Mac, separador coma o punto y coma, y campos entre comillas.
  */
@@ -274,15 +289,17 @@ function parse_premios_csv(string $text): array
     fwrite($h, $text);
     rewind($h);
 
-    // Encabezado exacto: numero,nombre,descripcion (sin distinguir mayúsculas ni tildes)
+    // Encabezado: numero,nombre,descripcion[,ganador] (sin distinguir mayúsculas ni tildes)
     $header = fgetcsv($h, 0, $delim, '"', '');
     $norm   = array_map(function ($c) {
         $c = strtolower(trim((string)$c));
         return strtr($c, ['ó' => 'o', 'Ó' => 'o', 'á' => 'a', 'é' => 'e', 'í' => 'i', 'ú' => 'u']);
     }, $header ?: []);
-    if ($norm !== ['numero', 'nombre', 'descripcion']) {
+    $conGanador = $norm === ['numero', 'nombre', 'descripcion', 'ganador'];
+    $columnas   = $conGanador ? 4 : 3;
+    if (!$conGanador && $norm !== ['numero', 'nombre', 'descripcion']) {
         fclose($h);
-        throw new ApiError(422, 'Encabezado inválido. Debe ser exactamente: numero,nombre,descripcion');
+        throw new ApiError(422, 'Encabezado inválido. Debe ser: numero,nombre,descripcion,ganador (la columna ganador es opcional)');
     }
 
     $validas = [];
@@ -298,22 +315,24 @@ function parse_premios_csv(string $text): array
         $numero = trim((string)($r[0] ?? ''));
         $nombre = trim((string)($r[1] ?? ''));
         $desc   = trim((string)($r[2] ?? ''));
+        $ganador = $conGanador ? trim((string)($r[3] ?? '')) : '';
 
-        if (count($r) < 2)               { $motivo = 'Faltan columnas (se esperan 3).'; }
-        elseif (count($r) > 3)           { $motivo = 'Sobran columnas: si el texto lleva comas, enciérralo entre comillas.'; }
+        if (count($r) < 2)               { $motivo = 'Faltan columnas (se esperan ' . $columnas . ').'; }
+        elseif (count($r) > $columnas)           { $motivo = 'Sobran columnas: si el texto lleva comas, enciérralo entre comillas.'; }
         elseif (preg_match('/^\d{1,2}$/', $numero) !== 1 || (int)$numero < NUMERO_MIN || (int)$numero > NUMERO_MAX) {
                                            $motivo = 'Número inválido o fuera de 0–20.'; }
         elseif (isset($vistos[(int)$numero])) { $motivo = 'Número duplicado.'; }
         elseif ($nombre === '')          { $motivo = 'El nombre está vacío.'; }
         elseif (ulen($nombre) > 100)     { $motivo = 'El nombre supera 100 caracteres.'; }
         elseif (ulen($desc) > 255)       { $motivo = 'La descripción supera 255 caracteres.'; }
+        elseif (ulen($ganador) > 100)   { $motivo = 'El nombre del ganador supera 100 caracteres.'; }
 
         if ($motivo !== null) {
             $rechazadas[] = ['fila' => $fila, 'motivo' => $motivo];
             continue;
         }
         $vistos[(int)$numero] = true;
-        $validas[] = [(int)$numero, $nombre, $desc];
+        $validas[] = [(int)$numero, $nombre, $desc, $ganador];
     }
     fclose($h);
     return ['validas' => $validas, 'rechazadas' => $rechazadas];

@@ -147,3 +147,19 @@ El **operador decide el resultado** desde el teléfono mientras la ruleta gira: 
 ## Reiniciar ruleta
 
 El botón **REINICIAR RULETA** del panel (`POST api/reiniciar.php`, pide PIN y confirmación) deja todos los premios como *Disponible*, borra el historial de rondas y pone la ruleta en reposo. Conserva la lista de premios y la configuración. (Supuesto: "reiniciar" = reinicio total; para solo descartar el giro actual usa NUEVA RONDA.)
+
+## Nombre del ganador (columna opcional del CSV)
+
+El CSV acepta una cuarta columna **`ganador`** con el nombre de la persona que recibe cada premio:
+
+```csv
+numero,nombre,descripcion,ganador
+0,Premio 0,Descripción del premio 0,Ganador 0
+7,Premio 7,Descripción del premio 7,Ana López
+```
+
+- Es opcional: los CSV de 3 columnas siguen funcionando (el ganador queda vacío). Máximo 100 caracteres.
+- **Teléfono:** cada tarjeta muestra "Ganador: …" y, al elegir el premio, la barra inferior dice "Seleccionado: N.º 7 · Premio 7 · Ganador: Ana López".
+- **Tablet:** al asignarse, debajo del premio aparece "¡Felicidades, Ana López!" y el historial muestra "Premio 7 · Ana López".
+- Ejemplo: `datos/premios_ejemplo_con_ganador.csv`.
+- La columna `premios.ganador` se crea sola en la BD la primera vez que la API se conecta (o ejecuta `migracion_ganador.sql`).

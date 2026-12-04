@@ -22,6 +22,7 @@ CREATE TABLE premios (
   numero         TINYINT UNSIGNED NOT NULL,
   nombre         VARCHAR(100)     NOT NULL,
   descripcion    VARCHAR(255)     NOT NULL DEFAULT '',
+  ganador        VARCHAR(100)     NOT NULL DEFAULT '',   -- nombre de la persona ganadora (columna opcional del CSV)
   entregado      TINYINT(1)       NOT NULL DEFAULT 0,
   ganador_ronda  INT UNSIGNED     NULL,
   actualizado_en TIMESTAMP        NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,

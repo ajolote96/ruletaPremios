@@ -3,8 +3,8 @@
  * POST api/importar_csv.php   Cabecera: X-PIN
  * Body: { "csv": "<texto del archivo>", "reiniciar": false }
  *
- * Formato (con encabezado):  numero,nombre,descripcion   (coma o punto y coma)
- * Reglas: número 0-20 sin duplicados, nombre obligatorio (<=100), descripción <=255.
+ * Formato (con encabezado):  numero,nombre,descripcion[,ganador]   (coma o punto y coma)
+ * Reglas: número 0-20 sin duplicados, nombre obligatorio (<=100), descripción <=255, ganador <=100 (opcional).
  *
  * Reemplaza la lista de premios:
  *  - actualiza nombre/descripción de los números presentes (conserva su estado de entrega),
@@ -51,8 +51,9 @@ in_transaction($pdo, function () use ($pdo, $res, $reiniciar) {
     $pdo->prepare("DELETE FROM premios WHERE numero NOT IN ($marcas)")->execute($numeros);
 
     // Inserta o actualiza el resto
-    $up = $pdo->prepare('INSERT INTO premios (numero, nombre, descripcion) VALUES (?, ?, ?)
-                         ON DUPLICATE KEY UPDATE nombre = VALUES(nombre), descripcion = VALUES(descripcion)');
+    $up = $pdo->prepare('INSERT INTO premios (numero, nombre, descripcion, ganador) VALUES (?, ?, ?, ?)
+                         ON DUPLICATE KEY UPDATE nombre = VALUES(nombre), descripcion = VALUES(descripcion),
+                                                 ganador = VALUES(ganador)');
     foreach ($res['validas'] as $r) {
         $up->execute($r);
     }

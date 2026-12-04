@@ -189,6 +189,10 @@
     const nombre = document.createElement('strong'); nombre.className = 'p-nombre'; nombre.textContent = p.nombre;
     const desc = document.createElement('span'); desc.className = 'p-desc'; desc.textContent = p.descripcion;
     info.append(nombre, desc);
+    if (p.ganador) {
+      const gan = document.createElement('span'); gan.className = 'p-ganador'; gan.textContent = 'Ganador: ' + p.ganador;
+      info.append(gan);
+    }
 
     const meta = document.createElement('span'); meta.className = 'p-meta';
     const estado = document.createElement('span');
@@ -234,7 +238,9 @@
       el.seleccion.textContent = 'La ruleta frenará en una casilla SIN PREMIO';
       el.btnAsignar.textContent = 'CONFIRMAR: SIN PREMIO';
     } else {
-      el.seleccion.textContent = p ? 'Seleccionado: N.º ' + p.numero + ' · ' + p.nombre : 'Selecciona un premio de la lista';
+      el.seleccion.textContent = p
+        ? 'Seleccionado: N.º ' + p.numero + ' · ' + p.nombre + (p.ganador ? ' · Ganador: ' + p.ganador : '')
+        : 'Selecciona un premio de la lista';
       el.btnAsignar.textContent = 'ASIGNAR PREMIO';
     }
     el.btnAsignar.classList.toggle('is-inactive', !(pendiente && (modo === 'no' || (modo === 'si' && p))));
@@ -372,24 +378,28 @@
     if (!filas.length) return { validas: [], rechazadas: [], errorGlobal: 'El archivo está vacío.' };
 
     const cab = filas[0].map((c) => quitaTildes(c.trim().toLowerCase()));
-    if (cab.join('|') !== 'numero|nombre|descripcion') {
-      return { validas: [], rechazadas: [], errorGlobal: 'Encabezado inválido. Debe ser exactamente: numero,nombre,descripcion' };
+    const conGanador = cab.join('|') === 'numero|nombre|descripcion|ganador';
+    const columnas = conGanador ? 4 : 3;
+    if (!conGanador && cab.join('|') !== 'numero|nombre|descripcion') {
+      return { validas: [], rechazadas: [], errorGlobal: 'Encabezado inválido. Debe ser: numero,nombre,descripcion,ganador (ganador es opcional)' };
     }
     const validas = [], rechazadas = [], vistos = new Set();
     filas.slice(1).forEach((f, i) => {
       const n = i + 2; // fila 1 = encabezado
-      const [num = '', nombre = '', desc = ''] = f.map((c) => c.trim());
+      const [num = '', nombre = '', desc = '', gan = ''] = f.map((c) => c.trim());
+      const ganador = conGanador ? gan : '';
       let motivo = null;
-      if (f.length < 2) motivo = 'Faltan columnas (se esperan 3).';
-      else if (f.length > 3) motivo = 'Sobran columnas: si el texto lleva comas, enciérralo entre comillas.';
+      if (f.length < 2) motivo = 'Faltan columnas (se esperan ' + columnas + ').';
+      else if (f.length > columnas) motivo = 'Sobran columnas: si el texto lleva comas, enciérralo entre comillas.';
       else if (!/^\d{1,2}$/.test(num) || Number(num) > 20) motivo = 'Número inválido o fuera de 0–20.';
       else if (vistos.has(Number(num))) motivo = 'Número duplicado.';
       else if (!nombre) motivo = 'El nombre está vacío.';
       else if (nombre.length > 100) motivo = 'El nombre supera 100 caracteres.';
       else if (desc.length > 255) motivo = 'La descripción supera 255 caracteres.';
+      else if (ganador.length > 100) motivo = 'El nombre del ganador supera 100 caracteres.';
       if (motivo) { rechazadas.push({ fila: n, motivo }); return; }
       vistos.add(Number(num));
-      validas.push({ numero: Number(num), nombre, descripcion: desc });
+      validas.push({ numero: Number(num), nombre, descripcion: desc, ganador });
     });
     return { validas, rechazadas, errorGlobal: null };
   }
