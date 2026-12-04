@@ -97,7 +97,7 @@ Efecto: la lista actual se **reemplaza**. Los números presentes se actualizan c
 ## 5. Probar el flujo completo
 
 1. Abre las dos páginas. Ambas muestran "En línea".
-2. Tablet: pulsa **GIRAR** (o ENTER / ESPACIO). Gira 4–6 s y se detiene; muestra el número y *"Esperando asignación del premio…"*. GIRAR queda deshabilitado.
+2. Tablet: pulsa **GIRAR** (o ENTER / ESPACIO). La ruleta **gira sin parar** (el botón queda deshabilitado) mientras el operador no asigne el premio.
 3. Teléfono: en ≤ 2 s la cabecera muestra *Número ganador: X* · **PENDIENTE**.
 4. Teléfono: elige un premio de la lista y pulsa **ASIGNAR PREMIO**.
 5. Tablet: sin recargar, muestra número + nombre del premio con confeti, y el historial se actualiza. El premio pasa a *Entregado* (gris) en el teléfono.
@@ -124,7 +124,7 @@ El PIN viaja en la cabecera `X-PIN`. Todas las respuestas de escritura devuelven
 - **Sincronización:** polling cada 1,2 s (sin WebSockets ni SSE).
 - **El número ganador es independiente del premio.** La ruleta saca un número al azar entre los cargados; el operador elige libremente qué premio se entrega (el que le indica otra persona). Se enlaza premio ↔ ronda al asignar.
 - **`premios.ganador_ronda`** guarda el **id de la ronda** en la que se entregó el premio.
-- **El ganador se elige en el navegador** antes de animar y se guarda al detenerse la ruleta (`girar.php`); el servidor rechaza un giro si ya hay una ronda pendiente (comprobación también justo antes de girar).
+- **El ganador se elige en el navegador** al pulsar GIRAR y se guarda de inmediato como ronda *pendiente* (`girar.php`); la ruleta gira sin parar y solo frena (4–6 s, exactamente en ese número) cuando el operador asigna el premio o pulsa NUEVA RONDA. El operador ya ve el número en su teléfono mientras la ruleta gira. El servidor rechaza un giro si ya hay una ronda pendiente.
 - **NUEVA RONDA** elimina la ronda *pendiente* sin asignar y deja `ronda_activa = 0`; las rondas ya asignadas se conservan para el historial.
 - **Tras asignar**, la tablet permite girar de nuevo sin pulsar NUEVA RONDA (solo se bloquea mientras hay una ronda *pendiente*).
 - **Cantidad de segmentos:** igual al número de premios cargados (1–21); un CSV puede traer menos de 21 filas.

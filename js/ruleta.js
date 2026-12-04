@@ -3,10 +3,12 @@
  *
  * Flujo:
  *  1. Polling a api/estado.php cada POLL_MS → premios, ronda activa, historial.
- *  2. GIRAR (botón / ENTER / ESPACIO): se elige el número al azar ANTES de animar,
- *     se anima 4–6 s con desaceleración y, al detenerse, se guarda con api/girar.php.
- *  3. Mientras la ronda está "pendiente" se muestra el número y no se puede girar.
- *  4. Cuando el operador asigna, el polling trae el premio y se muestra con confeti.
+ *  2. GIRAR (botón / ENTER / ESPACIO): se elige el número al azar, se guarda la ronda
+ *     "pendiente" con api/girar.php y la ruleta GIRA SIN PARAR.
+ *  3. Cuando el operador asigna el premio (o descarta la ronda), el polling lo detecta,
+ *     la ruleta frena 4–6 s con desaceleración exactamente en el número ganador y
+ *     muestra número + premio con confeti.
+ *  4. Mientras la ronda está "pendiente" no se puede girar de nuevo.
  */
 (() => {
   'use strict';
@@ -34,6 +36,9 @@
     size: 300, dpr: 1,
     shownKey: null,     // "<ronda>:<estado>" mostrado en el overlay
     first: true,
+    spinRound: null,    // id de la ronda mientras la ruleta gira esperando la asignación
+    stopData: null,     // estado recibido que ordena frenar
+    velActual: 0,
     reqSeq: 0, appliedSeq: 0, // evita aplicar respuestas viejas
   };
 
@@ -147,22 +152,60 @@
       if (fresh.estado === 'pendiente') { return; }
 
       el.overlay.classList.add('hidden');
-      const idx = Math.floor(Math.random() * S.premios.length); // ganador decidido ANTES de animar
+      const idx = Math.floor(Math.random() * S.premios.length); // ganador decidido ANTES de girar
       const numero = S.premios[idx].numero;
-      const seg = TWO_PI / S.premios.length;
-      const desired = angleFor(idx, (Math.random() - 0.5) * seg * 0.7);
-      const delta = mod(desired - mod(S.rotation, TWO_PI), TWO_PI);
-      const target = S.rotation + TWO_PI * (5 + Math.floor(Math.random() * 3)) + delta;
-      const duracion = 4000 + Math.random() * 2000; // 4–6 s
 
-      el.msg.textContent = 'Girando…';
-      await animateTo(target, duracion);
-      await guardar(numero);
+      // 1) Se registra la ronda "pendiente" en MySQL (el operador ya la ve en su teléfono)
+      el.msg.textContent = 'Registrando giro…';
+      const ronda = await guardar(numero);
+      if (!ronda) return;
+
+      // 2) La ruleta gira sin parar hasta que el operador asigne el premio
+      el.msg.textContent = 'Girando… esperando que el operador asigne el premio';
+      S.spinRound = ronda.ronda_activa; S.stopData = null;
+      await girarHastaAsignar();
+
+      // 3) Frena (4–6 s) exactamente en el número ganador y muestra el resultado
+      const seg = TWO_PI / S.premios.length;
+      const estadoFinal = S.stopData;
+      S.spinRound = null; S.stopData = null;
+      await frenarEn(idx, (Math.random() - 0.5) * seg * 0.7);
+      applyState(estadoFinal, ++S.reqSeq, true);
     } catch (e) {
-      el.msg.textContent = 'No se pudo comprobar el estado: ' + e.message;
+      el.msg.textContent = 'Error: ' + e.message;
     } finally {
+      S.spinRound = null; S.stopData = null;
       S.busy = false; updateUI();
     }
+  }
+
+  const VEL_MAX = 0.014;   // rad/ms (≈ 2,2 vueltas por segundo)
+  const ACEL = 0.000014;   // rad/ms² (alcanza la velocidad máxima en 1 s)
+
+  /** Gira a velocidad constante hasta que el polling detecte que la ronda dejó de estar pendiente. */
+  function girarHastaAsignar() {
+    return new Promise((resolve) => {
+      let vel = 0, last = performance.now();
+      requestAnimationFrame(function frame(now) {
+        const dt = Math.min(64, now - last); last = now;
+        vel = Math.min(VEL_MAX, vel + ACEL * dt);
+        S.rotation += vel * dt;
+        drawWheel();
+        S.velActual = vel;
+        // Solo se frena cuando ya va a velocidad máxima (así el frenado dura 4–6 s)
+        if (S.stopData && vel >= VEL_MAX) resolve(); else requestAnimationFrame(frame);
+      });
+    });
+  }
+
+  /** Desaceleración suave que termina con el segmento `idx` bajo el puntero. */
+  function frenarEn(idx, jitter) {
+    const v0 = S.velActual || VEL_MAX;
+    const desired = angleFor(idx, jitter);
+    let delta = mod(desired - mod(S.rotation, TWO_PI), TWO_PI);
+    while (delta < v0 * 1000) delta += TWO_PI;       // distancia mínima ≈ 4 s a la velocidad actual
+    const duracion = 4 * delta / v0;                  // la velocidad inicial coincide con la del giro
+    return animateTo(S.rotation + delta, duracion);
   }
 
   /** Guarda el resultado; reintenta mientras haya problemas de red. */
@@ -174,16 +217,17 @@
           method: 'POST', headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ numero }),
         });
-        applyState(data, seq, true);
-        return;
+        S.appliedSeq = Math.max(S.appliedSeq, seq);
+        S.estado = data;                      // sin repintar el resultado: la ruleta va a girar
+        return data;
       } catch (e) {
         if (e.status === 409) { // otro dispositivo ya dejó una ronda pendiente
           applyState(await fetchEstado(), ++S.reqSeq, true);
-          return;
+          return null;
         }
         if (e.status && e.status < 500) { // error de datos: no tiene sentido reintentar
           el.msg.textContent = 'Error al guardar: ' + e.message;
-          return;
+          return null;
         }
         el.msg.textContent = 'Guardando resultado… reintentando';
         await new Promise((r) => setTimeout(r, 2000));
@@ -287,7 +331,12 @@
       const seq = ++S.reqSeq;
       const data = await api('estado.php');
       setConn(true);
-      applyState(data, seq, false);
+      if (S.spinRound !== null) {
+        // Girando sin parar: se frena cuando la ronda deja de estar pendiente (asignada o descartada)
+        if (data.ronda_activa !== S.spinRound || data.estado !== 'pendiente') S.stopData = data;
+      } else {
+        applyState(data, seq, false);
+      }
     } catch (_) {
       setConn(false);
     } finally {
