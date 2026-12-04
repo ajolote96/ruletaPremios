@@ -310,3 +310,5 @@ dialog.menu { padding: 0; }
 .res-ganador { font-size: clamp(32px, 6vmin, 72px); font-weight: 800; color: var(--ok); }
 .p-ganador { font-size: 15px; font-weight: 700; color: var(--ok); }
 .is-entregado .p-ganador { color: #aab1c9; }
+
+#sinGiro { margin-bottom: 14px; font-size: 18px; font-weight: 700; }

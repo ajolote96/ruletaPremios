@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#0b1020">
   <meta name="robots" content="noindex">
   <title>Panel de operador · Ruleta</title>
-  <link rel="stylesheet" href="css/styles.css?v=9">
+  <link rel="stylesheet" href="css/styles.css?v=10">
 </head>
 <body class="page-operador">
 
@@ -73,6 +73,9 @@
     </dialog>
 
     <main class="op-main">
+      <!-- Aviso cuando la ruleta no está girando -->
+      <p id="sinGiro" class="hint hidden" role="status">No hay giro pendiente por asignar.</p>
+
       <!-- Paso 1: ¿la ruleta que está girando da premio? (solo con una ronda en curso) -->
       <section id="decision" class="decision hidden" aria-labelledby="decTitulo">
         <h2 id="decTitulo" class="list-title">1. ¿La ruleta va a dar premio?</h2>
@@ -126,6 +129,6 @@
     </div>
   </dialog>
 
-  <script src="js/operador.js?v=9"></script>
+  <script src="js/operador.js?v=10"></script>
 </body>
 </html>

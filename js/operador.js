@@ -19,7 +19,7 @@
     btnSalir: $('btnSalir'), btnNueva: $('btnNueva'), btnImportar: $('btnImportar'), fileCsv: $('fileCsv'),
     btnReiniciar: $('btnReiniciar'), btnSi: $('btnSi'), btnNo: $('btnNo'),
     btnMenu: $('btnMenu'), dlgMenu: $('dlgMenu'), btnMenuCerrar: $('btnMenuCerrar'),
-    decision: $('decision'), listaWrap: $('listaWrap'), tituloLista: $('tituloLista'),
+    sinGiro: $('sinGiro'), decision: $('decision'), listaWrap: $('listaWrap'), tituloLista: $('tituloLista'),
     lista: $('premios'), vacio: $('vacio'), contador: $('contador'), toast: $('toast'),
     seleccion: $('seleccion'), btnAsignar: $('btnAsignar'),
     dlg: $('dlgImport'), dlgResumen: $('dlgResumen'), dlgErrores: $('dlgErrores'),
@@ -226,12 +226,16 @@
 
     // Paso 1 (¿gana premio?) visible solo con la ruleta girando; paso 2 (lista) solo si la respuesta es SÍ
     el.decision.classList.toggle('hidden', !pendiente);
+    el.sinGiro.classList.toggle('hidden', pendiente);
     el.btnSi.setAttribute('aria-pressed', String(modo === 'si'));
     el.btnNo.setAttribute('aria-pressed', String(modo === 'no'));
     el.listaWrap.classList.toggle('hidden', pendiente && modo !== 'si');
     el.tituloLista.textContent = pendiente ? '2. Elige el premio' : 'Premios';
 
-    if (pendiente && modo === null) {
+    if (!pendiente) {
+      el.seleccion.textContent = 'No hay giro pendiente por asignar';
+      el.btnAsignar.textContent = 'ASIGNAR PREMIO';
+    } else if (modo === null) {
       el.seleccion.textContent = 'Primero indica si la ruleta da premio';
       el.btnAsignar.textContent = 'ASIGNAR PREMIO';
     } else if (modo === 'no') {
@@ -261,7 +265,7 @@
   el.btnAsignar.addEventListener('click', () => ejecutar(async () => {
     const s = S.estado;
     if (!s || s.estado !== 'pendiente') {
-      return toast('No hay una ronda pendiente: la ruleta debe girar primero.', 'error');
+      return toast('No hay giro pendiente por asignar.', 'error');
     }
     if (S.modo === null) return toast('Primero indica si la ruleta da premio (SÍ / NO).', 'error');
     if (S.modo === 'no') {   // sin premio: la ruleta frena en una casilla gris
