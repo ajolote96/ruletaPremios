@@ -134,7 +134,7 @@ El PIN viaja en la cabecera `X-PIN`. Todas las respuestas de escritura devuelven
 
 ## Casillas "sin premio"
 
-Además de los premios (1–25), la ruleta añade casillas **SIN PREMIO** (se dibujan en gris con ×) repartidas a intervalos regulares. Por defecto son **3**; se cambia con:
+Además de los premios (1–25), la ruleta añade casillas **SIN PREMIO** (se dibujan en gris con ×) repartidas a intervalos regulares. **Por defecto son 0** (la ruleta muestra solo los 25 premios); se activan con:
 
 ```sql
 UPDATE config SET valor = '5' WHERE clave = 'segmentos_sin_premio';   -- 0 las quita

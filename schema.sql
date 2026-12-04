@@ -60,8 +60,8 @@ CREATE TABLE config (
 
 INSERT INTO config (clave, valor) VALUES
   ('ronda_activa', '0'),
-  ('segmentos_sin_premio', '3'),   -- casillas SIN PREMIO que se añaden a la ruleta (0-21)
-  ('esquema_version', '3'),        -- versión del esquema (la API migra sola si es menor)
+  ('segmentos_sin_premio', '0'),   -- casillas SIN PREMIO extra en la ruleta (0 = solo premios)
+  ('esquema_version', '4'),        -- versión del esquema (la API migra sola si es menor)
   ('pin',         '1234');   -- CÁMBIALO:  UPDATE config SET valor='9876' WHERE clave='pin';
 
 -- ---------------------------------------------------------------------

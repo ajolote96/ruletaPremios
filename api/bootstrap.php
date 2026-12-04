@@ -98,7 +98,7 @@ function db(): PDO
         error_log('[ruleta] Conexión MySQL fallida: ' . $e->getMessage());
         throw new ApiError(500, 'No se pudo conectar a la base de datos. Revisa api/config.php.');
     }
-    asegurar_esquema($pdo);
+    asegurar_version_4($pdo);
     return $pdo;
 }
 
@@ -136,6 +136,41 @@ function asegurar_esquema(PDO $pdo): void
     }
 
     cfg_set($pdo, 'esquema_version', '3');
+}
+
+/**
+ * Migración v4 (una sola vez):
+ *  - la ruleta pasa a tener SOLO los premios, sin casillas grises "sin premio"
+ *    (segmentos_sin_premio = 0; se puede volver a activar después en config),
+ *  - si la BD aún tiene los 21 premios de EJEMPLO antiguos (0–20, "Premio N"), los cambia por
+ *    los 25 de ejemplo (1–25). Si ya importaste premios propios, NO se tocan.
+ */
+function asegurar_version_4(PDO $pdo): void
+{
+    if (cfg_get($pdo, 'esquema_version') === '4') {
+        return;
+    }
+    asegurar_esquema($pdo);
+
+    in_transaction($pdo, function () use ($pdo) {
+        cfg_set($pdo, 'segmentos_sin_premio', '0');
+
+        $filas = $pdo->query('SELECT numero, nombre FROM premios ORDER BY numero')->fetchAll();
+        $sonEjemplo = count($filas) === 21;
+        foreach ($filas as $i => $f) {
+            if ((int)$f['numero'] !== $i || $f['nombre'] !== 'Premio ' . $i) { $sonEjemplo = false; break; }
+        }
+        if ($sonEjemplo) {
+            $pdo->exec('DELETE FROM rondas');
+            $pdo->exec('DELETE FROM premios');
+            $ins = $pdo->prepare('INSERT INTO premios (numero, nombre, descripcion) VALUES (?, ?, ?)');
+            for ($n = NUMERO_MIN; $n <= NUMERO_MAX; $n++) {
+                $ins->execute([$n, 'Premio ' . $n, 'Descripción del premio ' . $n]);
+            }
+            cfg_set($pdo, 'ronda_activa', '0');
+        }
+        cfg_set($pdo, 'esquema_version', '4');
+    });
 }
 
 /** Ejecuta $fn dentro de una transacción (rollback automático si falla). */
@@ -185,12 +220,12 @@ function lock_ronda_activa(PDO $pdo): int
 
 /**
  * Cantidad de casillas "sin premio" que se añaden a la ruleta (config 'segmentos_sin_premio').
- * Por defecto 3; rango 0–21. Se cambia con: UPDATE config SET valor='5' WHERE clave='segmentos_sin_premio';
+ * Por defecto 0 (solo premios); rango 0–21. Se cambia con: UPDATE config SET valor='5' WHERE clave='segmentos_sin_premio';
  */
 function segmentos_sin_premio(PDO $pdo): int
 {
     $v = cfg_get($pdo, 'segmentos_sin_premio');
-    return $v === null ? 3 : max(0, min(21, (int)$v));
+    return $v === null ? 0 : max(0, min(21, (int)$v));
 }
 
 /** Valida el PIN del operador (cabecera X-PIN o campo "pin" del JSON). 401 si falla. */
