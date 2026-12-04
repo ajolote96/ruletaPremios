@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0b1020">
+  <meta name="robots" content="noindex">
+  <title>Panel de operador · Ruleta</title>
+  <link rel="stylesheet" href="css/styles.css">
+</head>
+<body class="page-operador">
+
+  <!-- ============ Pantalla de acceso (PIN) ============ -->
+  <main id="login" class="login">
+    <form id="loginForm" class="login-card" autocomplete="off">
+      <h1>Panel de operador</h1>
+      <label for="pinInput">PIN de acceso</label>
+      <input id="pinInput" type="password" inputmode="numeric" autocomplete="off"
+             aria-label="PIN de acceso" required>
+      <button type="submit" class="btn btn-primary" aria-label="Entrar al panel">ENTRAR</button>
+      <p id="loginError" class="login-error" role="alert"></p>
+    </form>
+  </main>
+
+  <!-- ============ Panel ============ -->
+  <div id="panel" class="op hidden">
+
+    <header class="op-head">
+      <div class="op-head-row">
+        <div>
+          <p class="op-label">Número ganador</p>
+          <p class="op-num" id="numGanador" aria-live="polite">—</p>
+        </div>
+        <div class="op-head-side">
+          <span id="chipEstado" class="chip chip-neutral" aria-live="polite">SIN RONDA</span>
+          <span id="conn" class="conn" role="status">…</span>
+          <button id="btnSalir" class="link-btn" type="button" aria-label="Cerrar sesión">Salir</button>
+        </div>
+      </div>
+      <div class="toolbar">
+        <button id="btnNueva" class="btn btn-secondary" type="button" aria-label="Nueva ronda">NUEVA RONDA</button>
+        <button id="btnImportar" class="btn btn-secondary" type="button" aria-label="Importar premios desde CSV">IMPORTAR CSV</button>
+        <input id="fileCsv" type="file" accept=".csv,text/csv" hidden>
+      </div>
+    </header>
+
+    <main class="op-main">
+      <h2 class="list-title">Premios <span id="contador" class="muted"></span></h2>
+      <ul id="premios" class="premios" role="list"></ul>
+      <p id="vacio" class="vacio hidden">No hay premios cargados. Usa “IMPORTAR CSV”.</p>
+    </main>
+
+    <!-- Mensajes (éxito / error) -->
+    <div id="toast" class="toast" role="status" aria-live="assertive"></div>
+
+    <!-- Botón principal pegado abajo -->
+    <footer class="op-bar">
+      <p id="seleccion" class="seleccion">Selecciona un premio de la lista</p>
+      <button id="btnAsignar" class="btn btn-primary btn-big" type="button" aria-label="Asignar premio seleccionado">ASIGNAR PREMIO</button>
+    </footer>
+  </div>
+
+  <!-- ============ Diálogo de importación ============ -->
+  <dialog id="dlgImport" aria-labelledby="dlgTitulo">
+    <h2 id="dlgTitulo">Importar premios</h2>
+    <p id="dlgResumen"></p>
+    <ul id="dlgErrores" class="dlg-errores"></ul>
+    <label class="check">
+      <input type="checkbox" id="chkReiniciar">
+      <span>Reiniciar entregas e historial de rondas</span>
+    </label>
+    <p class="dlg-nota">Se reemplaza la lista de premios actual por la del archivo.</p>
+    <div class="dlg-botones">
+      <button id="dlgCancelar" class="btn btn-secondary" type="button">CANCELAR</button>
+      <button id="dlgConfirmar" class="btn btn-primary" type="button">IMPORTAR</button>
+    </div>
+  </dialog>
+
+  <script src="js/operador.js"></script>
+</body>
+</html>

@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <!-- Sin zoom accidental en la tablet -->
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#0b1020">
+  <title>Ruleta de premios</title>
+  <link rel="stylesheet" href="css/styles.css">
+</head>
+<body class="page-ruleta">
+  <main class="app">
+
+    <header class="top">
+      <h1>Ruleta de premios</h1>
+      <span id="conn" class="conn" role="status" aria-live="polite">Conectando…</span>
+    </header>
+
+    <!-- Zona de la ruleta: el canvas se ajusta al espacio disponible -->
+    <section class="stage" id="stage" aria-label="Ruleta">
+      <div class="wheel-wrap" id="wheelWrap">
+        <canvas id="wheel" role="img" aria-label="Ruleta de premios con números del 0 al 20"></canvas>
+        <div class="pointer" aria-hidden="true"></div>
+      </div>
+
+      <!-- Resultado en grande -->
+      <div class="overlay hidden" id="overlay" role="status" aria-live="polite">
+        <p class="res-label" id="resLabel">Número ganador</p>
+        <p class="res-num" id="resNum">0</p>
+        <p class="res-premio hidden" id="resPremio"></p>
+        <p class="res-desc hidden" id="resDesc"></p>
+        <p class="res-msg" id="resMsg">Esperando asignación del premio…</p>
+      </div>
+
+      <canvas id="confetti" class="confetti" aria-hidden="true"></canvas>
+    </section>
+
+    <!-- Historial: últimas 5 rondas -->
+    <aside class="history" aria-labelledby="histTitulo">
+      <h2 id="histTitulo">Últimas rondas</h2>
+      <ol id="histList" class="hist-list"></ol>
+      <p id="histVacio" class="hist-vacio">Aún no hay rondas.</p>
+    </aside>
+
+    <footer class="actions">
+      <button id="btnGirar" class="btn-girar" type="button" aria-label="Girar la ruleta" disabled>GIRAR</button>
+      <p id="msg" class="msg" role="status" aria-live="polite">Cargando premios…</p>
+    </footer>
+
+  </main>
+  <script src="js/ruleta.js"></script>
+</body>
+</html>

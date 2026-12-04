@@ -1,0 +1,341 @@
+/**
+ * ruleta.js · Página 1 (TABLET): la ruleta.
+ *
+ * Flujo:
+ *  1. Polling a api/estado.php cada POLL_MS → premios, ronda activa, historial.
+ *  2. GIRAR (botón / ENTER / ESPACIO): se elige el número al azar ANTES de animar,
+ *     se anima 4–6 s con desaceleración y, al detenerse, se guarda con api/girar.php.
+ *  3. Mientras la ronda está "pendiente" se muestra el número y no se puede girar.
+ *  4. Cuando el operador asigna, el polling trae el premio y se muestra con confeti.
+ */
+(() => {
+  'use strict';
+
+  const API = 'api/';
+  const POLL_MS = 1200;
+  const TWO_PI = Math.PI * 2;
+  const COLORES = ['#c1121f', '#0b7a6e', '#1d4ed8', '#c2410c', '#6d28d9'];
+
+  const $ = (id) => document.getElementById(id);
+  const el = {
+    stage: $('stage'), wrap: $('wheelWrap'), canvas: $('wheel'), confetti: $('confetti'),
+    overlay: $('overlay'), resLabel: $('resLabel'), resNum: $('resNum'), resPremio: $('resPremio'),
+    resDesc: $('resDesc'), resMsg: $('resMsg'), btn: $('btnGirar'), msg: $('msg'), conn: $('conn'),
+    histList: $('histList'), histVacio: $('histVacio'),
+  };
+  const ctx = el.canvas.getContext('2d');
+
+  const S = {
+    premios: [],        // [{id, numero, nombre, ...}] ordenados por número
+    premiosSig: '',     // firma para saber si cambió la lista
+    estado: null,       // última respuesta del servidor
+    busy: false,        // true durante el giro y el guardado (bloquea nuevas pulsaciones)
+    rotation: 0,        // ángulo actual de la ruleta (radianes)
+    size: 300, dpr: 1,
+    shownKey: null,     // "<ronda>:<estado>" mostrado en el overlay
+    first: true,
+    reqSeq: 0, appliedSeq: 0, // evita aplicar respuestas viejas
+  };
+
+  /* ---------------------------------------------------------------- API */
+  async function api(path, options) {
+    const res = await fetch(API + path, Object.assign({ cache: 'no-store' }, options));
+    let data = null;
+    try { data = await res.json(); } catch (_) { /* respuesta sin JSON */ }
+    if (!res.ok) {
+      const err = new Error((data && data.error) || ('Error ' + res.status));
+      err.status = res.status;
+      throw err;
+    }
+    return data;
+  }
+
+  /* ------------------------------------------------------------ Dibujo */
+  function mod(a, n) { return ((a % n) + n) % n; }
+
+  function resize() {
+    const r = el.stage.getBoundingClientRect();
+    S.size = Math.max(200, Math.floor(Math.min(r.width, r.height) - 8));
+    S.dpr = Math.min(window.devicePixelRatio || 1, 3);
+    el.wrap.style.setProperty('--size', S.size + 'px');
+    el.canvas.style.width = el.canvas.style.height = S.size + 'px';
+    el.canvas.width = el.canvas.height = Math.round(S.size * S.dpr);
+    el.confetti.width = Math.round(r.width * S.dpr);
+    el.confetti.height = Math.round(r.height * S.dpr);
+    drawWheel();
+  }
+
+  function drawWheel() {
+    const s = S.size, c = s / 2, R = c - s * 0.035, n = S.premios.length;
+    ctx.setTransform(S.dpr, 0, 0, S.dpr, 0, 0);
+    ctx.clearRect(0, 0, s, s);
+
+    // Aro exterior
+    ctx.beginPath(); ctx.arc(c, c, R + s * 0.028, 0, TWO_PI);
+    ctx.fillStyle = '#ffd23f'; ctx.fill();
+
+    if (n === 0) {
+      ctx.beginPath(); ctx.arc(c, c, R, 0, TWO_PI);
+      ctx.fillStyle = '#2a3354'; ctx.fill();
+      ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.font = '700 ' + Math.round(s * 0.05) + 'px system-ui, sans-serif';
+      ctx.fillText('Sin premios cargados', c, c);
+      return;
+    }
+
+    const seg = TWO_PI / n;
+    // Segmentos (el segmento i queda centrado en rotation + (i+0.5)*seg, medido desde arriba)
+    for (let i = 0; i < n; i++) {
+      const a0 = S.rotation + i * seg - Math.PI / 2;
+      let color = i % COLORES.length;
+      if (i === n - 1 && n > 1 && color === 0) color = 2; // el último no repite el color del primero
+      ctx.beginPath(); ctx.moveTo(c, c); ctx.arc(c, c, R, a0, a0 + seg); ctx.closePath();
+      ctx.fillStyle = COLORES[color]; ctx.fill();
+      ctx.lineWidth = Math.max(2, s * 0.005); ctx.strokeStyle = '#fff'; ctx.stroke();
+    }
+
+    // Números
+    const fs = Math.max(12, Math.min(R * 0.14, (TWO_PI * R * 0.8 / n) * 0.62));
+    ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
+    ctx.font = '800 ' + fs + 'px system-ui, -apple-system, "Segoe UI", sans-serif';
+    ctx.lineJoin = 'round';
+    for (let i = 0; i < n; i++) {
+      ctx.save();
+      ctx.translate(c, c);
+      ctx.rotate(S.rotation + (i + 0.5) * seg - Math.PI / 2);
+      const txt = String(S.premios[i].numero);
+      ctx.lineWidth = fs * 0.2; ctx.strokeStyle = 'rgba(0,0,0,.55)';
+      ctx.strokeText(txt, R * 0.93, 0);
+      ctx.fillStyle = '#fff'; ctx.fillText(txt, R * 0.93, 0);
+      ctx.restore();
+    }
+
+    // Centro
+    ctx.beginPath(); ctx.arc(c, c, R * 0.13, 0, TWO_PI);
+    ctx.fillStyle = '#0b1020'; ctx.fill();
+    ctx.lineWidth = s * 0.012; ctx.strokeStyle = '#ffd23f'; ctx.stroke();
+  }
+
+  const easeOutQuart = (t) => 1 - Math.pow(1 - t, 4);
+
+  function animateTo(target, ms) {
+    return new Promise((resolve) => {
+      const from = S.rotation, t0 = performance.now();
+      (function frame(now) {
+        const t = Math.min(1, (now - t0) / ms);
+        S.rotation = from + (target - from) * easeOutQuart(t);
+        drawWheel();
+        if (t < 1) requestAnimationFrame(frame); else resolve();
+      })(t0);
+    });
+  }
+
+  /** Ángulo de reposo para que el segmento `idx` quede bajo el puntero (arriba). */
+  function angleFor(idx, jitter) {
+    const seg = TWO_PI / S.premios.length;
+    return mod(-((idx + 0.5) * seg) + (jitter || 0), TWO_PI);
+  }
+
+  /* ------------------------------------------------------------- Giro */
+  async function girar() {
+    if (S.busy) return;                       // evita el doble giro
+    S.busy = true; updateUI();
+    try {
+      // Comprobación fresca contra el servidor: ¿hay una ronda pendiente?
+      const fresh = await fetchEstado();
+      if (!fresh.premios.length) { return; }
+      if (fresh.estado === 'pendiente') { return; }
+
+      el.overlay.classList.add('hidden');
+      const idx = Math.floor(Math.random() * S.premios.length); // ganador decidido ANTES de animar
+      const numero = S.premios[idx].numero;
+      const seg = TWO_PI / S.premios.length;
+      const desired = angleFor(idx, (Math.random() - 0.5) * seg * 0.7);
+      const delta = mod(desired - mod(S.rotation, TWO_PI), TWO_PI);
+      const target = S.rotation + TWO_PI * (5 + Math.floor(Math.random() * 3)) + delta;
+      const duracion = 4000 + Math.random() * 2000; // 4–6 s
+
+      el.msg.textContent = 'Girando…';
+      await animateTo(target, duracion);
+      await guardar(numero);
+    } catch (e) {
+      el.msg.textContent = 'No se pudo comprobar el estado: ' + e.message;
+    } finally {
+      S.busy = false; updateUI();
+    }
+  }
+
+  /** Guarda el resultado; reintenta mientras haya problemas de red. */
+  async function guardar(numero) {
+    for (;;) {
+      try {
+        const seq = ++S.reqSeq;
+        const data = await api('girar.php', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ numero }),
+        });
+        applyState(data, seq, true);
+        return;
+      } catch (e) {
+        if (e.status === 409) { // otro dispositivo ya dejó una ronda pendiente
+          applyState(await fetchEstado(), ++S.reqSeq, true);
+          return;
+        }
+        if (e.status && e.status < 500) { // error de datos: no tiene sentido reintentar
+          el.msg.textContent = 'Error al guardar: ' + e.message;
+          return;
+        }
+        el.msg.textContent = 'Guardando resultado… reintentando';
+        await new Promise((r) => setTimeout(r, 2000));
+      }
+    }
+  }
+
+  /* ------------------------------------------------------- Estado / UI */
+  async function fetchEstado() {
+    const seq = ++S.reqSeq;
+    const data = await api('estado.php');
+    applyState(data, seq, true);
+    return data;
+  }
+
+  /** Aplica un estado del servidor. `force` ignora el bloqueo por giro en curso. */
+  function applyState(s, seq, force) {
+    if (seq < S.appliedSeq) return;           // respuesta más vieja que una ya aplicada
+    if (S.busy && !force) return;             // no tocar la pantalla durante el giro
+    S.appliedSeq = seq;
+    S.estado = s;
+
+    const sig = JSON.stringify(s.premios.map((p) => [p.id, p.numero]));
+    if (sig !== S.premiosSig) {
+      S.premiosSig = sig; S.premios = s.premios;
+      drawWheel();
+    }
+    renderHistorial(s.historial);
+    if (!S.busy || force) renderResultado(s);
+    updateUI();
+    S.first = false;
+  }
+
+  function renderHistorial(h) {
+    el.histList.replaceChildren();
+    el.histVacio.classList.toggle('hidden', h.length > 0);
+    h.forEach((r) => {
+      const li = document.createElement('li');
+      const n = document.createElement('span'); n.className = 'h-num'; n.textContent = r.numero_ganador;
+      const t = document.createElement('span'); t.className = 'h-txt'; t.textContent = r.premio_nombre;
+      li.append(n, t);
+      el.histList.append(li);
+    });
+  }
+
+  function renderResultado(s) {
+    if (!s.ronda_activa) {
+      el.overlay.classList.add('hidden');
+      S.shownKey = null;
+      return;
+    }
+    const key = s.ronda_activa + ':' + s.estado;
+    const asignado = s.estado === 'asignado' && s.premio_asignado;
+
+    el.resNum.textContent = s.numero_ganador;
+    el.resLabel.textContent = 'Número ganador';
+    el.resPremio.classList.toggle('hidden', !asignado);
+    el.resDesc.classList.toggle('hidden', !asignado || !s.premio_asignado.descripcion);
+    el.resMsg.classList.toggle('hidden', !!asignado);
+    if (asignado) {
+      el.resPremio.textContent = s.premio_asignado.nombre;
+      el.resDesc.textContent = s.premio_asignado.descripcion;
+    }
+    el.overlay.classList.remove('hidden');
+
+    if (key !== S.shownKey) {
+      const eraPendiente = S.shownKey === s.ronda_activa + ':pendiente';
+      S.shownKey = key;
+      if (asignado) {
+        el.overlay.classList.remove('pop'); void el.overlay.offsetWidth; el.overlay.classList.add('pop');
+        if (!S.first || eraPendiente) lanzarConfeti();
+      }
+      // Al recargar la página con una ronda activa, la ruleta queda mostrando el número ganador
+      if (S.first && S.premios.length) {
+        const idx = S.premios.findIndex((p) => p.numero === s.numero_ganador);
+        if (idx >= 0) { S.rotation = angleFor(idx); drawWheel(); }
+      }
+    }
+  }
+
+  function updateUI() {
+    const s = S.estado;
+    const pendiente = !!s && s.estado === 'pendiente';
+    const sinPremios = !!s && s.premios.length === 0;
+    el.btn.disabled = S.busy || pendiente || sinPremios || !s;
+    if (S.busy) { /* el mensaje lo pone girar() */ }
+    else if (!s) el.msg.textContent = 'Cargando premios…';
+    else if (sinPremios) el.msg.textContent = 'No hay premios cargados. Impórtalos desde el panel del operador.';
+    else if (pendiente) el.msg.textContent = 'Hay un premio pendiente de asignar.';
+    else el.msg.textContent = 'Presiona GIRAR, ENTER o ESPACIO';
+  }
+
+  function setConn(ok) {
+    el.conn.textContent = ok ? 'En línea' : 'Sin conexión';
+    el.conn.classList.toggle('off', !ok);
+  }
+
+  /* ----------------------------------------------------------- Polling */
+  async function poll() {
+    try {
+      const seq = ++S.reqSeq;
+      const data = await api('estado.php');
+      setConn(true);
+      applyState(data, seq, false);
+    } catch (_) {
+      setConn(false);
+    } finally {
+      setTimeout(poll, POLL_MS);
+    }
+  }
+
+  /* ------------------------------------------------------------ Confeti */
+  function lanzarConfeti() {
+    if (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const cv = el.confetti, g = cv.getContext('2d');
+    const W = cv.width, H = cv.height, k = S.dpr;
+    const cols = ['#ffd23f', '#2ee59d', '#ff6b6b', '#4cc9f0', '#f72585', '#ffffff'];
+    const parts = Array.from({ length: 160 }, () => ({
+      x: Math.random() * W, y: -Math.random() * H * 0.4,
+      vx: (Math.random() - 0.5) * 4 * k, vy: (2 + Math.random() * 5) * k,
+      w: (8 + Math.random() * 8) * k, h: (5 + Math.random() * 6) * k,
+      a: Math.random() * TWO_PI, va: (Math.random() - 0.5) * 0.3,
+      c: cols[Math.floor(Math.random() * cols.length)],
+    }));
+    const t0 = performance.now();
+    (function frame(now) {
+      const t = now - t0;
+      g.clearRect(0, 0, W, H);
+      parts.forEach((p) => {
+        p.x += p.vx; p.y += p.vy; p.vy += 0.05 * k; p.a += p.va;
+        g.save(); g.translate(p.x, p.y); g.rotate(p.a);
+        g.globalAlpha = Math.max(0, 1 - t / 4500);
+        g.fillStyle = p.c; g.fillRect(-p.w / 2, -p.h / 2, p.w, p.h);
+        g.restore();
+      });
+      if (t < 4500) requestAnimationFrame(frame); else g.clearRect(0, 0, W, H);
+    })(t0);
+  }
+
+  /* ----------------------------------------------------------- Eventos */
+  el.btn.addEventListener('click', girar);
+  document.addEventListener('keydown', (e) => {
+    if (e.repeat) return;
+    if (e.key === 'Enter' || e.key === ' ' || e.code === 'Space') {
+      e.preventDefault();
+      girar();
+    }
+  });
+  if ('ResizeObserver' in window) new ResizeObserver(resize).observe(el.stage);
+  window.addEventListener('resize', resize);
+  window.addEventListener('orientationchange', resize);
+
+  resize();
+  poll();
+})();
