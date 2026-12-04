@@ -14,7 +14,7 @@ header('Cache-Control: no-store, max-age=0');
 header('X-Content-Type-Options: nosniff');
 
 const NUMERO_MIN = 1;
-const NUMERO_MAX = 21;
+const NUMERO_MAX = 25;
 
 /** Error controlado de la API con su código HTTP. */
 class ApiError extends RuntimeException
@@ -103,14 +103,14 @@ function db(): PDO
 }
 
 /**
- * Migración automática (una sola vez; queda marcada en config.esquema_version = '2'):
+ * Migración automática (una sola vez; queda marcada en config.esquema_version = '3'):
  *  - añade la columna premios.ganador si aún no existe,
- *  - quita la restricción CHECK antigua (números 0–20) para permitir los premios 1–21.
+ *  - quita la restricción CHECK antigua (0–20 o 1–21) para permitir los premios 1–25.
  * Así el sitio no falla si se despliega antes de ejecutar las migraciones a mano.
  */
 function asegurar_esquema(PDO $pdo): void
 {
-    if (cfg_get($pdo, 'esquema_version') === '2') {
+    if (cfg_get($pdo, 'esquema_version') === '3') {
         return;
     }
 
@@ -122,7 +122,7 @@ function asegurar_esquema(PDO $pdo): void
     try {
         $st = $pdo->query("SELECT COUNT(*) FROM information_schema.CHECK_CONSTRAINTS
                            WHERE CONSTRAINT_SCHEMA = DATABASE() AND CONSTRAINT_NAME = 'chk_premios_numero'
-                             AND CHECK_CLAUSE LIKE '%20%'");
+                             AND CHECK_CLAUSE NOT LIKE '%25%'");
         if ((int)$st->fetchColumn() > 0) {
             try {
                 $pdo->exec('ALTER TABLE premios DROP CONSTRAINT chk_premios_numero'); // MySQL 8.0.19+ / MariaDB
@@ -135,7 +135,7 @@ function asegurar_esquema(PDO $pdo): void
         error_log('[ruleta] Migración CHECK omitida: ' . $e->getMessage());
     }
 
-    cfg_set($pdo, 'esquema_version', '2');
+    cfg_set($pdo, 'esquema_version', '3');
 }
 
 /** Ejecuta $fn dentro de una transacción (rollback automático si falla). */
@@ -344,7 +344,7 @@ function parse_premios_csv(string $text): array
         if (count($r) < 2)               { $motivo = 'Faltan columnas (se esperan ' . $columnas . ').'; }
         elseif (count($r) > $columnas)           { $motivo = 'Sobran columnas: si el texto lleva comas, enciérralo entre comillas.'; }
         elseif (preg_match('/^\d{1,2}$/', $numero) !== 1 || (int)$numero < NUMERO_MIN || (int)$numero > NUMERO_MAX) {
-                                           $motivo = 'Número inválido o fuera de 1–21.'; }
+                                           $motivo = 'Número inválido o fuera de 1–25.'; }
         elseif (isset($vistos[(int)$numero])) { $motivo = 'Número duplicado.'; }
         elseif ($nombre === '')          { $motivo = 'El nombre está vacío.'; }
         elseif (ulen($nombre) > 100)     { $motivo = 'El nombre supera 100 caracteres.'; }

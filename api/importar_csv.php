@@ -4,7 +4,7 @@
  * Body: { "csv": "<texto del archivo>", "reiniciar": false }
  *
  * Formato (con encabezado):  numero,nombre,descripcion[,ganador]   (coma o punto y coma)
- * Reglas: número 1-21 sin duplicados, nombre obligatorio (<=100), descripción <=255, ganador <=100 (opcional).
+ * Reglas: número 1-25 sin duplicados, nombre obligatorio (<=100), descripción <=255, ganador <=100 (opcional).
  *
  * Reemplaza la lista de premios:
  *  - actualiza nombre/descripción de los números presentes (conserva su estado de entrega),

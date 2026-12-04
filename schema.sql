@@ -14,7 +14,7 @@ DROP TABLE IF EXISTS premios;
 DROP TABLE IF EXISTS config;
 
 -- ---------------------------------------------------------------------
--- premios: un registro por número de la ruleta (1-21).
+-- premios: un registro por número de la ruleta (1-25).
 --   ganador_ronda = id de la ronda en la que se entregó el premio.
 -- ---------------------------------------------------------------------
 CREATE TABLE premios (
@@ -28,7 +28,7 @@ CREATE TABLE premios (
   actualizado_en TIMESTAMP        NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   PRIMARY KEY (id),
   UNIQUE KEY uq_premios_numero (numero),
-  CONSTRAINT chk_premios_numero CHECK (numero BETWEEN 1 AND 21)  -- se aplica en MySQL 8.0.16+
+  CONSTRAINT chk_premios_numero CHECK (numero BETWEEN 1 AND 25)  -- se aplica en MySQL 8.0.16+
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- ---------------------------------------------------------------------
@@ -61,11 +61,11 @@ CREATE TABLE config (
 INSERT INTO config (clave, valor) VALUES
   ('ronda_activa', '0'),
   ('segmentos_sin_premio', '3'),   -- casillas SIN PREMIO que se añaden a la ruleta (0-21)
-  ('esquema_version', '2'),        -- versión del esquema (la API migra sola si es menor)
+  ('esquema_version', '3'),        -- versión del esquema (la API migra sola si es menor)
   ('pin',         '1234');   -- CÁMBIALO:  UPDATE config SET valor='9876' WHERE clave='pin';
 
 -- ---------------------------------------------------------------------
--- Datos de ejemplo: 21 premios (1-21)
+-- Datos de ejemplo: 25 premios (1-25)
 -- ---------------------------------------------------------------------
 INSERT INTO premios (numero, nombre, descripcion) VALUES
   (1,  'Premio 1',  'Descripción del premio 1'),
@@ -88,4 +88,8 @@ INSERT INTO premios (numero, nombre, descripcion) VALUES
   (18, 'Premio 18', 'Descripción del premio 18'),
   (19, 'Premio 19', 'Descripción del premio 19'),
   (20, 'Premio 20', 'Descripción del premio 20'),
-  (21, 'Premio 21', 'Descripción del premio 21');
+  (21, 'Premio 21', 'Descripción del premio 21'),
+  (22, 'Premio 22', 'Descripción del premio 22'),
+  (23, 'Premio 23', 'Descripción del premio 23'),
+  (24, 'Premio 24', 'Descripción del premio 24'),
+  (25, 'Premio 25', 'Descripción del premio 25');

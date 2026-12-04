@@ -18,7 +18,7 @@ Stack: HTML5, CSS3, JavaScript vanilla, PHP (PDO) y MySQL. Sin frameworks, sin C
 ruletaPremios/
 ├── index.html            Ruleta (tablet)
 ├── operador.html         Panel de operador (teléfono)
-├── schema.sql            Base de datos + 21 premios de ejemplo + PIN
+├── schema.sql            Base de datos + 25 premios de ejemplo + PIN
 ├── css/styles.css
 ├── js/ruleta.js
 ├── js/operador.js
@@ -44,7 +44,7 @@ PHP 7.4+ (con `pdo_mysql`) y MySQL 5.7+/8 o MariaDB 10.3+. Lo más simple: **XAM
 mysql -u root -p < schema.sql
 ```
 
-(o importa `schema.sql` desde phpMyAdmin). Crea la base `ruleta_premios`, las tablas `premios`, `rondas`, `config`, los 21 premios de ejemplo y el PIN `1234`.
+(o importa `schema.sql` desde phpMyAdmin). Crea la base `ruleta_premios`, las tablas `premios`, `rondas`, `config`, los 25 premios de ejemplo y el PIN `1234`.
 **Atención:** el script borra las tablas si ya existían.
 
 Cambiar el PIN:
@@ -81,13 +81,13 @@ numero,nombre,descripcion
 1,Premio 1,Descripción del premio 1
 2,Premio 2,Descripción del premio 2
 ...
-21,Premio 21,Descripción del premio 21
+25,Premio 25,Descripción del premio 25
 ```
 
 Reglas:
 
 - Separador coma o punto y coma; se toleran BOM, saltos de línea Windows (`\r\n`) y campos entre comillas (`"Hola, mundo"`).
-- `numero`: entero 1–21, sin duplicados. Filas con otro número se **rechazan**.
+- `numero`: entero 1–25, sin duplicados. Filas con otro número se **rechazan**.
 - `nombre` obligatorio (máx. 100); `descripcion` máx. 255.
 - Archivos de Excel en ANSI (Windows‑1252) se convierten solos a UTF‑8.
 - Máximo 256 KB. El servidor vuelve a validar todo (no confía en el cliente).
@@ -127,14 +127,14 @@ El PIN viaja en la cabecera `X-PIN`. Todas las respuestas de escritura devuelven
 - **El ganador se elige en el navegador** al pulsar GIRAR y se guarda de inmediato como ronda *pendiente* (`girar.php`); la ruleta gira sin parar y solo frena (4–6 s, exactamente en ese número) cuando el operador asigna el premio o pulsa NUEVA RONDA. El operador ya ve el número en su teléfono mientras la ruleta gira. El servidor rechaza un giro si ya hay una ronda pendiente.
 - **NUEVA RONDA** elimina la ronda *pendiente* sin asignar y deja `ronda_activa = 0`; las rondas ya asignadas se conservan para el historial.
 - **Tras asignar**, la tablet permite girar de nuevo sin pulsar NUEVA RONDA (solo se bloquea mientras hay una ronda *pendiente*).
-- **Cantidad de segmentos:** igual al número de premios cargados (1–21); un CSV puede traer menos de 21 filas.
+- **Cantidad de segmentos:** igual al número de premios cargados (hasta 25) más las casillas sin premio; un CSV puede traer menos de 25 filas.
 - **Seguridad mínima:** el PIN está en la tabla `config` en texto plano y se envía por HTTP en la red local; es una barrera simple, no seguridad fuerte. `girar.php` y `estado.php` no piden PIN (los usa la tablet). Para uso en Internet, sirve todo por HTTPS.
 - **Estados "pendiente/asignado"** son los únicos del enum; "sin ronda" se representa con `ronda_activa = 0`.
 - **Sin PHP** el navegador no puede hablar con MySQL; si tu hosting no permite PHP, habría que reimplementar los mismos seis endpoints en otro lenguaje de servidor con el mismo contrato JSON.
 
 ## Casillas "sin premio"
 
-Además de los premios (1–21), la ruleta añade casillas **SIN PREMIO** (se dibujan en gris con ×) repartidas a intervalos regulares. Por defecto son **3**; se cambia con:
+Además de los premios (1–25), la ruleta añade casillas **SIN PREMIO** (se dibujan en gris con ×) repartidas a intervalos regulares. Por defecto son **3**; se cambia con:
 
 ```sql
 UPDATE config SET valor = '5' WHERE clave = 'segmentos_sin_premio';   -- 0 las quita
@@ -164,6 +164,6 @@ numero,nombre,descripcion,ganador
 - Ejemplo: `datos/premios_ejemplo_con_ganador.csv`.
 - La columna `premios.ganador` se crea sola en la BD la primera vez que la API se conecta (o ejecuta `migracion_ganador.sql`).
 
-## Numeración 1–21
+## Numeración 1–25
 
-Los premios van del **1 al 21** (antes 0–20). La API quita sola la restricción antigua de la BD la primera vez que se conecta. Los premios que ya tengas cargados con el número 0 desaparecen al importar un CSV con 1–21 (el importador reemplaza la lista).
+Los premios van del **1 al 25** (antes 0–20). La API quita sola la restricción antigua de la BD la primera vez que se conecta. Los premios que ya tengas cargados con el número 0 desaparecen al importar un CSV con 1–25 (el importador reemplaza la lista).

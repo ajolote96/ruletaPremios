@@ -395,7 +395,7 @@
       let motivo = null;
       if (f.length < 2) motivo = 'Faltan columnas (se esperan ' + columnas + ').';
       else if (f.length > columnas) motivo = 'Sobran columnas: si el texto lleva comas, enciérralo entre comillas.';
-      else if (!/^\d{1,2}$/.test(num) || Number(num) < 1 || Number(num) > 21) motivo = 'Número inválido o fuera de 1–21.';
+      else if (!/^\d{1,2}$/.test(num) || Number(num) < 1 || Number(num) > 25) motivo = 'Número inválido o fuera de 1–25.';
       else if (vistos.has(Number(num))) motivo = 'Número duplicado.';
       else if (!nombre) motivo = 'El nombre está vacío.';
       else if (nombre.length > 100) motivo = 'El nombre supera 100 caracteres.';
