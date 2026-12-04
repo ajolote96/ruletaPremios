@@ -287,9 +287,34 @@
   el.btnSi.addEventListener('click', () => { S.modo = 'si'; actualizarBotones(); });
   el.btnNo.addEventListener('click', () => { S.modo = 'no'; actualizarBotones(); });
 
+  /**
+   * Confirmación dentro de la página. Sustituye a confirm(): algunos navegadores de
+   * teléfono lo bloquean y devuelven "cancelar" sin mostrar nada. Devuelve una Promise<boolean>.
+   */
+  function confirmar(titulo, texto, textoSi) {
+    const d = $('dlgConfirm'), si = $('confSi'), no = $('confNo');
+    $('confTitulo').textContent = titulo;
+    $('confTexto').textContent = texto;
+    si.textContent = textoSi || 'SÍ, CONTINUAR';
+    return new Promise((resolve) => {
+      const fin = (valor) => {
+        si.onclick = no.onclick = d.oncancel = null;
+        if (typeof d.close === 'function') { if (d.open) d.close(); } else d.removeAttribute('open');
+        resolve(valor);
+      };
+      si.onclick = () => fin(true);
+      no.onclick = () => fin(false);
+      d.oncancel = (e) => { e.preventDefault(); fin(false); };   // tecla Esc / botón atrás
+      if (typeof d.showModal === 'function') d.showModal(); else d.setAttribute('open', '');
+      no.focus();
+    });
+  }
+
   // Reinicio total: premios disponibles, historial borrado, ruleta en reposo
   el.btnReiniciar.addEventListener('click', () => ejecutar(async () => {
-    if (!confirm('¿Reiniciar la ruleta? Todos los premios volverán a estar disponibles y se borrará el historial.')) return;
+    const ok = await confirmar('¿Reiniciar la ruleta?',
+      'Todos los premios volverán a estar disponibles y se borrará el historial de rondas.', 'SÍ, REINICIAR');
+    if (!ok) return toast('Reinicio cancelado.', 'error');
     try {
       const seq = ++S.reqSeq;
       const data = await api('reiniciar.php', { method: 'POST', body: {} });
@@ -301,7 +326,9 @@
 
   el.btnNueva.addEventListener('click', () => ejecutar(async () => {
     if (S.estado && S.estado.estado === 'pendiente' &&
-        !confirm('Hay un número sin premio asignado. ¿Descartarlo y preparar una nueva ronda?')) return;
+        !(await confirmar('¿Nueva ronda?', 'La ruleta está girando sin resultado. ¿Descartar este giro y preparar una nueva ronda?', 'SÍ, DESCARTAR'))) {
+      return toast('Acción cancelada.', 'error');
+    }
     try {
       const seq = ++S.reqSeq;
       const data = await api('nueva_ronda.php', { method: 'POST', body: {} });

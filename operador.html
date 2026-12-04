@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#0b1020">
   <meta name="robots" content="noindex">
   <title>Panel de operador · Ruleta</title>
-  <link rel="stylesheet" href="css/styles.css?v=5">
+  <link rel="stylesheet" href="css/styles.css?v=6">
 </head>
 <body class="page-operador">
 
@@ -100,6 +100,16 @@
     </footer>
   </div>
 
+  <!-- ============ Confirmación propia (no depende de confirm() del navegador) ============ -->
+  <dialog id="dlgConfirm" aria-labelledby="confTitulo">
+    <h2 id="confTitulo">¿Seguro?</h2>
+    <p id="confTexto" class="conf-texto"></p>
+    <div class="dlg-botones">
+      <button id="confNo" class="btn btn-secondary" type="button">CANCELAR</button>
+      <button id="confSi" class="btn btn-primary" type="button">SÍ, CONTINUAR</button>
+    </div>
+  </dialog>
+
   <!-- ============ Diálogo de importación ============ -->
   <dialog id="dlgImport" aria-labelledby="dlgTitulo">
     <h2 id="dlgTitulo">Importar premios</h2>
@@ -116,6 +126,6 @@
     </div>
   </dialog>
 
-  <script src="js/operador.js?v=5"></script>
+  <script src="js/operador.js?v=6"></script>
 </body>
 </html>

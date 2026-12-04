@@ -303,3 +303,5 @@ dialog.menu { padding: 0; }
 .menu-desc { font-size: 14px; line-height: 1.35; color: var(--muted); }
 .menu-item-peligro { background: #3a1620; border-color: #c44; }
 .menu-item-peligro .menu-titulo { color: #ffb4b4; }
+
+.conf-texto { margin: 4px 0 16px; color: var(--muted); line-height: 1.4; }
