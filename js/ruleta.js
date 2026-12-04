@@ -358,7 +358,7 @@
   }
 
   function setConn(ok) {
-    el.conn.textContent = ok ? 'En línea' : 'Sin conexión';
+    el.conn.textContent = ok ? 'Ruleta' : 'Sin conexión';
     el.conn.classList.toggle('off', !ok);
   }
 
