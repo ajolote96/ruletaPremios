@@ -317,6 +317,7 @@ function build_estado(PDO $pdo): array
         'premio_asignado' => $premioAsignado,
         'premios'         => $premios,
         'historial'       => $historial,
+        'version_app'     => version_app(),   // las páginas se recargan solas si cambia
     ];
 }
 
@@ -395,4 +396,18 @@ function parse_premios_csv(string $text): array
     }
     fclose($h);
     return ['validas' => $validas, 'rechazadas' => $rechazadas];
+}
+
+/**
+ * Versión publicada de la web: el número ?v=N con el que index.html carga ruleta.js.
+ * La tablet y el teléfono la comparan con la suya y se recargan solos tras un despliegue.
+ */
+function version_app(): string
+{
+    static $v = null;
+    if ($v === null) {
+        $html = @file_get_contents(__DIR__ . '/../index.html');
+        $v = ($html !== false && preg_match('/ruleta\.js\?v=(\d+)/', $html, $m)) ? $m[1] : '';
+    }
+    return $v;
 }

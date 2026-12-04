@@ -14,6 +14,8 @@
   'use strict';
 
   const API = 'api/';
+  // Versión de este código (?v=N del <script>); si el servidor publica otra, la página se recarga sola
+  const MI_VERSION = ((document.currentScript && document.currentScript.src.match(/[?&]v=(\d+)/)) || [])[1] || '';
   const POLL_MS = 1200;
   const TWO_PI = Math.PI * 2;
   const COLORES = ['#c1121f', '#0b7a6e', '#1d4ed8', '#c2410c', '#6d28d9'];
@@ -272,6 +274,8 @@
   /** Aplica un estado del servidor. `force` ignora el bloqueo por giro en curso. */
   function applyState(s, seq, force) {
     if (seq < S.appliedSeq) return;           // respuesta más vieja que una ya aplicada
+    // Se publicó una versión nueva de la web: recargar (nunca a mitad de un giro)
+    if (s.version_app && MI_VERSION && s.version_app !== MI_VERSION && !S.busy) { location.reload(); return; }
     if (S.busy && !force) return;             // no tocar la pantalla durante el giro
     S.appliedSeq = seq;
     S.estado = s;

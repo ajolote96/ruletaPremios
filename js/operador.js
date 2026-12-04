@@ -9,6 +9,8 @@
   'use strict';
 
   const API = 'api/';
+  // Versión de este código (?v=N del <script>); si el servidor publica otra, la página se recarga sola
+  const MI_VERSION = ((document.currentScript && document.currentScript.src.match(/[?&]v=(\d+)/)) || [])[1] || '';
   const POLL_MS = 1200;
   const CSV_MAX = 256 * 1024;
   const $ = (id) => document.getElementById(id);
@@ -130,6 +132,9 @@
     if (seq < S.appliedSeq) return;
     S.appliedSeq = seq;
     S.estado = s;
+    // Se publicó una versión nueva: recargar, pero no mientras el operador está a mitad de algo
+    const ocupado = S.busy || S.modo || S.seleccionId || el.dlg.open || el.dlgMenu.open || $('dlgConfirm').open;
+    if (s.version_app && MI_VERSION && s.version_app !== MI_VERSION && !ocupado) { location.reload(); return; }
 
     // Cabecera
     const girando = s.estado === 'pendiente';
