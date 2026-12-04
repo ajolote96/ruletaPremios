@@ -17,6 +17,8 @@
     login: $('login'), loginForm: $('loginForm'), pinInput: $('pinInput'), loginError: $('loginError'),
     panel: $('panel'), numGanador: $('numGanador'), chipEstado: $('chipEstado'), conn: $('conn'),
     btnSalir: $('btnSalir'), btnNueva: $('btnNueva'), btnImportar: $('btnImportar'), fileCsv: $('fileCsv'),
+    btnReiniciar: $('btnReiniciar'), btnSi: $('btnSi'), btnNo: $('btnNo'),
+    decision: $('decision'), listaWrap: $('listaWrap'), tituloLista: $('tituloLista'),
     lista: $('premios'), vacio: $('vacio'), contador: $('contador'), toast: $('toast'),
     seleccion: $('seleccion'), btnAsignar: $('btnAsignar'),
     dlg: $('dlgImport'), dlgResumen: $('dlgResumen'), dlgErrores: $('dlgErrores'),
@@ -32,6 +34,7 @@
     pollTimer: null,
     reqSeq: 0, appliedSeq: 0,
     ultimaRonda: null,  // para vibrar cuando llega una ronda nueva
+    modo: null,         // decisión del operador en la ronda en curso: null | 'si' (premio) | 'no' (sin premio)
     csvTexto: '',
   };
 
@@ -128,7 +131,13 @@
     S.estado = s;
 
     // Cabecera
-    el.numGanador.textContent = s.numero_ganador === null ? '—' : s.numero_ganador;
+    const girando = s.estado === 'pendiente';
+    el.numGanador.textContent = !s.ronda_activa ? '—'
+      : girando ? 'GIRANDO…' : (s.sin_premio ? 'SIN PREMIO' : s.numero_ganador);
+    el.numGanador.classList.toggle('texto', girando || !!s.sin_premio);
+
+    // La decisión (sí/no) vale solo para la ronda en curso: se reinicia con cada ronda nueva
+    if (!girando || s.ronda_activa !== S.ultimaRonda) S.modo = null;
     const chip = el.chipEstado;
     if (s.estado === 'pendiente') { chip.textContent = 'PENDIENTE'; chip.className = 'chip chip-warn'; }
     else if (s.estado === 'asignado') { chip.textContent = 'ASIGNADO'; chip.className = 'chip chip-ok'; }
@@ -207,9 +216,28 @@
   function actualizarBotones() {
     const s = S.estado;
     const p = s && s.premios.find((x) => x.id === S.seleccionId);
-    el.seleccion.textContent = p ? 'Seleccionado: N.º ' + p.numero + ' · ' + p.nombre : 'Selecciona un premio de la lista';
     const pendiente = !!s && s.estado === 'pendiente';
-    el.btnAsignar.classList.toggle('is-inactive', !(pendiente && p));
+    const modo = pendiente ? S.modo : null;
+
+    // Paso 1 (¿gana premio?) visible solo con la ruleta girando; paso 2 (lista) solo si la respuesta es SÍ
+    el.decision.classList.toggle('hidden', !pendiente);
+    el.btnSi.setAttribute('aria-pressed', String(modo === 'si'));
+    el.btnNo.setAttribute('aria-pressed', String(modo === 'no'));
+    el.listaWrap.classList.toggle('hidden', pendiente && modo !== 'si');
+    el.tituloLista.textContent = pendiente ? '2. Elige el premio' : 'Premios';
+
+    if (pendiente && modo === null) {
+      el.seleccion.textContent = 'Primero indica si la ruleta da premio';
+      el.btnAsignar.textContent = 'ASIGNAR PREMIO';
+    } else if (modo === 'no') {
+      el.seleccion.textContent = 'La ruleta frenará en una casilla SIN PREMIO';
+      el.btnAsignar.textContent = 'CONFIRMAR: SIN PREMIO';
+    } else {
+      el.seleccion.textContent = p ? 'Seleccionado: N.º ' + p.numero + ' · ' + p.nombre : 'Selecciona un premio de la lista';
+      el.btnAsignar.textContent = 'ASIGNAR PREMIO';
+    }
+    el.btnAsignar.classList.toggle('is-inactive', !(pendiente && (modo === 'no' || (modo === 'si' && p))));
+    el.btnReiniciar.disabled = S.busy;
     el.btnAsignar.disabled = S.busy;
     el.btnNueva.disabled = S.busy;
     el.btnImportar.disabled = S.busy;
@@ -228,6 +256,16 @@
     if (!s || s.estado !== 'pendiente') {
       return toast('No hay una ronda pendiente: la ruleta debe girar primero.', 'error');
     }
+    if (S.modo === null) return toast('Primero indica si la ruleta da premio (SÍ / NO).', 'error');
+    if (S.modo === 'no') {   // sin premio: la ruleta frena en una casilla gris
+      try {
+        const seq = ++S.reqSeq;
+        const data = await api('asignar.php', { method: 'POST', body: { sin_premio: true } });
+        aplicarEstado(data, seq);
+        toast('Ronda confirmada: SIN PREMIO.', 'ok');
+      } catch (e) { toast(e.message, 'error'); }
+      return;
+    }
     const p = s.premios.find((x) => x.id === S.seleccionId);
     if (!p) return toast('Selecciona un premio de la lista.', 'error');
     if (p.entregado) return toast('El premio ' + p.numero + ' ya fue entregado.', 'error');
@@ -242,6 +280,22 @@
       toast(e.message, 'error');
       try { aplicarEstado(await api('estado.php'), ++S.reqSeq); } catch (_) { /* sigue el polling */ }
     }
+  }));
+
+  // Paso 1: ¿la ruleta da premio?
+  el.btnSi.addEventListener('click', () => { S.modo = 'si'; actualizarBotones(); });
+  el.btnNo.addEventListener('click', () => { S.modo = 'no'; actualizarBotones(); });
+
+  // Reinicio total: premios disponibles, historial borrado, ruleta en reposo
+  el.btnReiniciar.addEventListener('click', () => ejecutar(async () => {
+    if (!confirm('¿Reiniciar la ruleta? Todos los premios volverán a estar disponibles y se borrará el historial.')) return;
+    try {
+      const seq = ++S.reqSeq;
+      const data = await api('reiniciar.php', { method: 'POST', body: {} });
+      S.seleccionId = null; S.modo = null;
+      aplicarEstado(data, seq);
+      toast('Ruleta reiniciada.', 'ok');
+    } catch (e) { toast(e.message, 'error'); }
   }));
 
   el.btnNueva.addEventListener('click', () => ejecutar(async () => {

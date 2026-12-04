@@ -28,7 +28,7 @@
     <header class="op-head">
       <div class="op-head-row">
         <div>
-          <p class="op-label">Número ganador</p>
+          <p class="op-label" id="labelNum">Resultado</p>
           <p class="op-num" id="numGanador" aria-live="polite">—</p>
         </div>
         <div class="op-head-side">
@@ -40,13 +40,26 @@
       <div class="toolbar">
         <button id="btnNueva" class="btn btn-secondary" type="button" aria-label="Nueva ronda">NUEVA RONDA</button>
         <button id="btnImportar" class="btn btn-secondary" type="button" aria-label="Importar premios desde CSV">IMPORTAR CSV</button>
+        <button id="btnReiniciar" class="btn btn-danger btn-ancho" type="button" aria-label="Reiniciar ruleta">REINICIAR RULETA</button>
         <input id="fileCsv" type="file" accept=".csv,text/csv" hidden>
       </div>
     </header>
 
     <main class="op-main">
-      <h2 class="list-title">Premios <span id="contador" class="muted"></span></h2>
-      <ul id="premios" class="premios" role="list"></ul>
+      <!-- Paso 1: ¿la ruleta que está girando da premio? (solo con una ronda en curso) -->
+      <section id="decision" class="decision hidden" aria-labelledby="decTitulo">
+        <h2 id="decTitulo" class="list-title">1. ¿La ruleta va a dar premio?</h2>
+        <div class="decision-botones">
+          <button id="btnSi" class="btn btn-dec btn-si" type="button" aria-pressed="false">SÍ, GANA PREMIO</button>
+          <button id="btnNo" class="btn btn-dec btn-no" type="button" aria-pressed="false">NO, SIN PREMIO</button>
+        </div>
+      </section>
+
+      <!-- Paso 2: lista de premios (solo si gana premio) -->
+      <section id="listaWrap">
+        <h2 class="list-title"><span id="tituloLista">Premios</span> <span id="contador" class="muted"></span></h2>
+        <ul id="premios" class="premios" role="list"></ul>
+      </section>
       <p id="vacio" class="vacio hidden">No hay premios cargados. Usa “IMPORTAR CSV”.</p>
     </main>
 

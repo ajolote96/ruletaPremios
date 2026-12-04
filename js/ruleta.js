@@ -3,10 +3,10 @@
  *
  * Flujo:
  *  1. Polling a api/estado.php cada POLL_MS → premios, ronda activa, historial.
- *  2. GIRAR (botón / ENTER / ESPACIO): se elige el número al azar, se guarda la ronda
- *     "pendiente" con api/girar.php y la ruleta GIRA SIN PARAR.
- *  3. Cuando el operador asigna el premio (o descarta la ronda), el polling lo detecta,
- *     la ruleta frena 4–6 s con desaceleración exactamente en el número ganador y
+ *  2. GIRAR (botón / ENTER / ESPACIO): se guarda la ronda
+ *     "pendiente" con api/girar.php y la ruleta GIRA SIN PARAR (resultado sin decidir).
+ *  3. Cuando el operador decide (premio o sin premio), el polling lo detecta y
+ *     la ruleta frena 4–6 s en el número de ese premio (o en una casilla sin premio) y
  *     muestra número + premio con confeti.
  *  4. Mientras la ronda está "pendiente" no se puede girar de nuevo.
  */
@@ -17,6 +17,7 @@
   const POLL_MS = 1200;
   const TWO_PI = Math.PI * 2;
   const COLORES = ['#c1121f', '#0b7a6e', '#1d4ed8', '#c2410c', '#6d28d9'];
+  const COLOR_VACIO = '#3b4261';   // casillas sin premio
 
   const $ = (id) => document.getElementById(id);
   const el = {
@@ -30,6 +31,7 @@
   const S = {
     premios: [],        // [{id, numero, nombre, ...}] ordenados por número
     premiosSig: '',     // firma para saber si cambió la lista
+    segs: [],           // segmentos dibujados: [{vacio, numero}] (premios + casillas sin premio)
     estado: null,       // última respuesta del servidor
     busy: false,        // true durante el giro y el guardado (bloquea nuevas pulsaciones)
     rotation: 0,        // ángulo actual de la ruleta (radianes)
@@ -71,7 +73,7 @@
   }
 
   function drawWheel() {
-    const s = S.size, c = s / 2, R = c - s * 0.035, n = S.premios.length;
+    const s = S.size, c = s / 2, R = c - s * 0.035, n = S.segs.length;
     ctx.setTransform(S.dpr, 0, 0, S.dpr, 0, 0);
     ctx.clearRect(0, 0, s, s);
 
@@ -95,7 +97,7 @@
       let color = i % COLORES.length;
       if (i === n - 1 && n > 1 && color === 0) color = 2; // el último no repite el color del primero
       ctx.beginPath(); ctx.moveTo(c, c); ctx.arc(c, c, R, a0, a0 + seg); ctx.closePath();
-      ctx.fillStyle = COLORES[color]; ctx.fill();
+      ctx.fillStyle = S.segs[i].vacio ? COLOR_VACIO : COLORES[color]; ctx.fill();
       ctx.lineWidth = Math.max(2, s * 0.005); ctx.strokeStyle = '#fff'; ctx.stroke();
     }
 
@@ -108,7 +110,7 @@
       ctx.save();
       ctx.translate(c, c);
       ctx.rotate(S.rotation + (i + 0.5) * seg - Math.PI / 2);
-      const txt = String(S.premios[i].numero);
+      const txt = S.segs[i].vacio ? '×' : String(S.segs[i].numero);
       ctx.lineWidth = fs * 0.2; ctx.strokeStyle = 'rgba(0,0,0,.55)';
       ctx.strokeText(txt, R * 0.93, 0);
       ctx.fillStyle = '#fff'; ctx.fillText(txt, R * 0.93, 0);
@@ -137,8 +139,23 @@
 
   /** Ángulo de reposo para que el segmento `idx` quede bajo el puntero (arriba). */
   function angleFor(idx, jitter) {
-    const seg = TWO_PI / S.premios.length;
+    const seg = TWO_PI / S.segs.length;
     return mod(-((idx + 0.5) * seg) + (jitter || 0), TWO_PI);
+  }
+
+  /**
+   * Segmentos de la ruleta: los premios (por número) + N casillas "sin premio"
+   * repartidas a intervalos regulares (N viene de config.segmentos_sin_premio).
+   */
+  function construirSegmentos(premios, vacios) {
+    const segs = premios.map((p) => ({ vacio: false, numero: p.numero }));
+    if (!segs.length) return segs;
+    const total = segs.length;
+    for (let k = 0; k < vacios; k++) {
+      const pos = Math.floor(((k + 1) * total) / (vacios + 1)) + k; // +k: compensa los ya insertados
+      segs.splice(pos, 0, { vacio: true, numero: null });
+    }
+    return segs;
   }
 
   /* ------------------------------------------------------------- Giro */
@@ -152,24 +169,20 @@
       if (fresh.estado === 'pendiente') { return; }
 
       el.overlay.classList.add('hidden');
-      const idx = Math.floor(Math.random() * S.premios.length); // ganador decidido ANTES de girar
-      const numero = S.premios[idx].numero;
-
-      // 1) Se registra la ronda "pendiente" en MySQL (el operador ya la ve en su teléfono)
-      el.msg.textContent = 'Registrando giro…';
-      const ronda = await guardar(numero);
+      // 1) Se registra la ronda "pendiente" en MySQL (el operador decide el resultado desde su teléfono)
+      el.msg.textContent = '';
+      const ronda = await guardar({});
       if (!ronda) return;
 
-      // 2) La ruleta gira sin parar hasta que el operador asigne el premio
-      el.msg.textContent = 'Girando… esperando que el operador asigne el premio';
+      // 2) La ruleta gira sin parar hasta que el operador decida (premio o sin premio)
       S.spinRound = ronda.ronda_activa; S.stopData = null;
       await girarHastaAsignar();
 
-      // 3) Frena (4–6 s) exactamente en el número ganador y muestra el resultado
-      const seg = TWO_PI / S.premios.length;
+      // 3) Frena (4–6 s) en el segmento que corresponde a la decisión y muestra el resultado
+      const seg = TWO_PI / S.segs.length;
       const estadoFinal = S.stopData;
       S.spinRound = null; S.stopData = null;
-      await frenarEn(idx, (Math.random() - 0.5) * seg * 0.7);
+      await frenarEn(elegirSegmento(estadoFinal), (Math.random() - 0.5) * seg * 0.7);
       applyState(estadoFinal, ++S.reqSeq, true);
     } catch (e) {
       el.msg.textContent = 'Error: ' + e.message;
@@ -179,7 +192,20 @@
     }
   }
 
-  const VEL_MAX = 0.014;   // rad/ms (≈ 2,2 vueltas por segundo)
+  /** Segmento donde debe frenar: el del premio asignado, una casilla sin premio, o cualquiera si se descartó. */
+  function elegirSegmento(s) {
+    const todos = S.segs.map((_, i) => i);
+    let cand = [];
+    if (s && s.estado === 'asignado') {
+      cand = s.sin_premio
+        ? todos.filter((i) => S.segs[i].vacio)
+        : todos.filter((i) => !S.segs[i].vacio && S.segs[i].numero === s.numero_ganador);
+    }
+    if (!cand.length) cand = todos;
+    return cand[Math.floor(Math.random() * cand.length)];
+  }
+
+  const VEL_MAX = 0.014;  // rad/ms (≈ 2,2 vueltas por segundo)
   const ACEL = 0.000014;   // rad/ms² (alcanza la velocidad máxima en 1 s)
 
   /** Gira a velocidad constante hasta que el polling detecte que la ronda dejó de estar pendiente. */
@@ -209,13 +235,13 @@
   }
 
   /** Guarda el resultado; reintenta mientras haya problemas de red. */
-  async function guardar(numero) {
+  async function guardar(cuerpo) {
     for (;;) {
       try {
         const seq = ++S.reqSeq;
         const data = await api('girar.php', {
           method: 'POST', headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ numero }),
+          body: JSON.stringify(cuerpo),
         });
         S.appliedSeq = Math.max(S.appliedSeq, seq);
         S.estado = data;                      // sin repintar el resultado: la ruleta va a girar
@@ -250,9 +276,10 @@
     S.appliedSeq = seq;
     S.estado = s;
 
-    const sig = JSON.stringify(s.premios.map((p) => [p.id, p.numero]));
+    const sig = JSON.stringify([s.segmentos_sin_premio, s.premios.map((p) => [p.id, p.numero])]);
     if (sig !== S.premiosSig) {
       S.premiosSig = sig; S.premios = s.premios;
+      S.segs = construirSegmentos(s.premios, s.segmentos_sin_premio || 0);
       drawWheel();
     }
     renderHistorial(s.historial);
@@ -266,7 +293,7 @@
     el.histVacio.classList.toggle('hidden', h.length > 0);
     h.forEach((r) => {
       const li = document.createElement('li');
-      const n = document.createElement('span'); n.className = 'h-num'; n.textContent = r.numero_ganador;
+      const n = document.createElement('span'); n.className = 'h-num'; n.textContent = r.sin_premio ? '×' : r.numero_ganador;
       const t = document.createElement('span'); t.className = 'h-txt'; t.textContent = r.premio_nombre;
       li.append(n, t);
       el.histList.append(li);
@@ -282,11 +309,21 @@
     const key = s.ronda_activa + ':' + s.estado;
     const asignado = s.estado === 'asignado' && s.premio_asignado;
 
-    el.resNum.textContent = s.numero_ganador;
-    el.resLabel.textContent = 'Número ganador';
+    const sin = !!s.sin_premio;
+    const confirmado = s.estado === 'asignado';
+    const sinDecidir = s.estado === 'pendiente';   // (solo al recargar la página a mitad de una ronda)
+    el.resNum.textContent = sin ? 'SIN PREMIO' : (sinDecidir ? '…' : s.numero_ganador);
+    el.resNum.classList.toggle('texto', sin);
+    el.resLabel.textContent = sin || sinDecidir ? 'Resultado' : 'Número ganador';
     el.resPremio.classList.toggle('hidden', !asignado);
     el.resDesc.classList.toggle('hidden', !asignado || !s.premio_asignado.descripcion);
-    el.resMsg.classList.toggle('hidden', !!asignado);
+    // Ronda sin premio: el mensaje se queda; con premio: se oculta al asignar
+    el.resMsg.classList.toggle('hidden', sin ? false : !!asignado);
+    if (sin) {
+      el.resMsg.textContent = confirmado ? '¡Sigue participando!' : 'Esperando confirmación del operador…';
+    } else {
+      el.resMsg.textContent = 'Esperando asignación del premio…';
+    }
     if (asignado) {
       el.resPremio.textContent = s.premio_asignado.nombre;
       el.resDesc.textContent = s.premio_asignado.descripcion;
@@ -301,8 +338,8 @@
         if (!S.first || eraPendiente) lanzarConfeti();
       }
       // Al recargar la página con una ronda activa, la ruleta queda mostrando el número ganador
-      if (S.first && S.premios.length) {
-        const idx = S.premios.findIndex((p) => p.numero === s.numero_ganador);
+      if (S.first && S.segs.length) {
+        const idx = S.segs.findIndex((g) => s.sin_premio ? g.vacio : (!g.vacio && g.numero === s.numero_ganador));
         if (idx >= 0) { S.rotation = angleFor(idx); drawWheel(); }
       }
     }

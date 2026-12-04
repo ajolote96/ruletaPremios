@@ -35,7 +35,8 @@ CREATE TABLE premios (
 -- ---------------------------------------------------------------------
 CREATE TABLE rondas (
   id             INT UNSIGNED     NOT NULL AUTO_INCREMENT,
-  numero_ganador TINYINT UNSIGNED NOT NULL,
+  numero_ganador TINYINT UNSIGNED NULL,          -- NULL cuando cayó en una casilla sin premio
+  sin_premio     TINYINT(1)       NOT NULL DEFAULT 0,
   premio_id      INT UNSIGNED     NULL,
   estado         ENUM('pendiente','asignado') NOT NULL DEFAULT 'pendiente',
   creada_en      TIMESTAMP        NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -58,6 +59,7 @@ CREATE TABLE config (
 
 INSERT INTO config (clave, valor) VALUES
   ('ronda_activa', '0'),
+  ('segmentos_sin_premio', '3'),   -- casillas SIN PREMIO que se añaden a la ruleta (0-21)
   ('pin',          '1234');   -- CÁMBIALO:  UPDATE config SET valor='9876' WHERE clave='pin';
 
 -- ---------------------------------------------------------------------

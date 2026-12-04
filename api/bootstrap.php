@@ -146,6 +146,16 @@ function lock_ronda_activa(PDO $pdo): int
     return (int)$st->fetchColumn();
 }
 
+/**
+ * Cantidad de casillas "sin premio" que se añaden a la ruleta (config 'segmentos_sin_premio').
+ * Por defecto 3; rango 0–21. Se cambia con: UPDATE config SET valor='5' WHERE clave='segmentos_sin_premio';
+ */
+function segmentos_sin_premio(PDO $pdo): int
+{
+    $v = cfg_get($pdo, 'segmentos_sin_premio');
+    return $v === null ? 3 : max(0, min(21, (int)$v));
+}
+
 /** Valida el PIN del operador (cabecera X-PIN o campo "pin" del JSON). 401 si falla. */
 function require_pin(array $body = []): void
 {
@@ -188,7 +198,7 @@ function build_estado(PDO $pdo): array
     $activaId = (int)(cfg_get($pdo, 'ronda_activa') ?? 0);
     $ronda    = null;
     if ($activaId > 0) {
-        $st = $pdo->prepare('SELECT id, numero_ganador, premio_id, estado FROM rondas WHERE id = ?');
+        $st = $pdo->prepare('SELECT id, numero_ganador, premio_id, estado, sin_premio FROM rondas WHERE id = ?');
         $st->execute([$activaId]);
         $ronda = $st->fetch() ?: null;
     }
@@ -205,23 +215,30 @@ function build_estado(PDO $pdo): array
 
     // Últimas 5 rondas ya asignadas
     $historial = [];
-    $rows = $pdo->query("SELECT r.id, r.numero_ganador, p.numero AS premio_numero, p.nombre AS premio_nombre
-                         FROM rondas r JOIN premios p ON p.id = r.premio_id
-                         WHERE r.estado = 'asignado'
+    // (LEFT JOIN: las rondas "sin premio" no tienen premio vinculado)
+    $rows = $pdo->query("SELECT r.id, r.numero_ganador, r.sin_premio, p.numero AS premio_numero, p.nombre AS premio_nombre
+                         FROM rondas r LEFT JOIN premios p ON p.id = r.premio_id
+                         WHERE r.estado = 'asignado' AND (r.premio_id IS NOT NULL OR r.sin_premio = 1)
                          ORDER BY r.id DESC LIMIT 5")->fetchAll();
     foreach ($rows as $h) {
+        $sin = (int)$h['sin_premio'] === 1;
         $historial[] = [
             'ronda_id'       => (int)$h['id'],
-            'numero_ganador' => (int)$h['numero_ganador'],
-            'premio_numero'  => (int)$h['premio_numero'],
-            'premio_nombre'  => (string)$h['premio_nombre'],
+            'numero_ganador' => $sin ? null : (int)$h['numero_ganador'],
+            'sin_premio'     => $sin,
+            'premio_numero'  => $sin ? null : (int)$h['premio_numero'],
+            'premio_nombre'  => $sin ? 'Sin premio' : (string)$h['premio_nombre'],
         ];
     }
+
+    $sinPremio = $ronda && (int)$ronda['sin_premio'] === 1;
 
     return [
         'ok'              => true,
         'ronda_activa'    => $ronda ? (int)$ronda['id'] : null,
-        'numero_ganador'  => $ronda ? (int)$ronda['numero_ganador'] : null,
+        'numero_ganador'  => ($ronda && !$sinPremio && $ronda['numero_ganador'] !== null) ? (int)$ronda['numero_ganador'] : null,
+        'sin_premio'      => $sinPremio,                       // la ronda actual salió en un segmento sin premio
+        'segmentos_sin_premio' => segmentos_sin_premio($pdo),  // casillas sin premio que se añaden a la ruleta
         'estado'          => $ronda ? $ronda['estado'] : null, // 'pendiente' | 'asignado' | null
         'premio_asignado' => $premioAsignado,
         'premios'         => $premios,

@@ -268,3 +268,17 @@ dialog h2 { font-size: 22px; margin-bottom: 8px; }
 @media (prefers-reduced-motion: reduce) {
   .res-msg, .overlay.pop { animation: none; }
 }
+
+/* Resultado "sin premio" (texto en vez de número) */
+.res-num.texto { font-size: clamp(48px, 14vmin, 150px); color: var(--muted); }
+.op-num.texto { font-size: 30px; line-height: 1.2; color: var(--muted); }
+
+/* Decisión del operador (¿gana premio?) y reinicio */
+.btn-ancho { grid-column: 1 / -1; }
+.btn-danger { background: #3a1620; color: #ffb4b4; border: 2px solid #c44; }
+.decision { margin-bottom: 14px; }
+.decision-botones { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.btn-dec { min-height: 60px; font-size: 16px; background: var(--panel-2); color: #fff; border: 3px solid #4a5791; }
+.btn-dec[aria-pressed="true"].btn-si { background: var(--ok); color: var(--ok-dark); border-color: #fff; }
+.btn-dec[aria-pressed="true"].btn-no { background: #e5e7ef; color: #111; border-color: #fff; }
+.hint { padding: 16px; text-align: center; color: var(--muted); background: var(--panel); border-radius: 12px; }

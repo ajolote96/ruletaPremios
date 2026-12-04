@@ -131,3 +131,19 @@ El PIN viaja en la cabecera `X-PIN`. Todas las respuestas de escritura devuelven
 - **Seguridad mínima:** el PIN está en la tabla `config` en texto plano y se envía por HTTP en la red local; es una barrera simple, no seguridad fuerte. `girar.php` y `estado.php` no piden PIN (los usa la tablet). Para uso en Internet, sirve todo por HTTPS.
 - **Estados "pendiente/asignado"** son los únicos del enum; "sin ronda" se representa con `ronda_activa = 0`.
 - **Sin PHP** el navegador no puede hablar con MySQL; si tu hosting no permite PHP, habría que reimplementar los mismos seis endpoints en otro lenguaje de servidor con el mismo contrato JSON.
+
+## Casillas "sin premio"
+
+Además de los premios (0–20), la ruleta añade casillas **SIN PREMIO** (se dibujan en gris con ×) repartidas a intervalos regulares. Por defecto son **3**; se cambia con:
+
+```sql
+UPDATE config SET valor = '5' WHERE clave = 'segmentos_sin_premio';   -- 0 las quita
+```
+
+El **operador decide el resultado** desde el teléfono mientras la ruleta gira: **1)** pulsa "SÍ, GANA PREMIO" o "NO, SIN PREMIO"; **2)** si es SÍ, elige el premio de la lista y pulsa ASIGNAR PREMIO (la ruleta frena en el número de ese premio); si es NO, pulsa CONFIRMAR: SIN PREMIO (frena en una casilla gris). Ya no hay número al azar.
+
+**Si ya tenías la BD creada**, ejecuta una vez `migracion_sin_premio.sql` (no borra datos) y sube los archivos nuevos (`api/*.php`, `js/*.js`, `css/styles.css`).
+
+## Reiniciar ruleta
+
+El botón **REINICIAR RULETA** del panel (`POST api/reiniciar.php`, pide PIN y confirmación) deja todos los premios como *Disponible*, borra el historial de rondas y pone la ruleta en reposo. Conserva la lista de premios y la configuración. (Supuesto: "reiniciar" = reinicio total; para solo descartar el giro actual usa NUEVA RONDA.)
