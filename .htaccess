@@ -1,0 +1,7 @@
+# Evita que tablet y teléfono usen versiones viejas de la página (Apache).
+# Los navegadores revalidan HTML/JS/CSS en cada carga (si no cambiaron, responde 304).
+<IfModule mod_headers.c>
+  <FilesMatch "\.(html|js|css)$">
+    Header set Cache-Control "no-cache, must-revalidate"
+  </FilesMatch>
+</IfModule>
