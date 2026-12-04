@@ -282,3 +282,24 @@ dialog h2 { font-size: 22px; margin-bottom: 8px; }
 .btn-dec[aria-pressed="true"].btn-si { background: var(--ok); color: var(--ok-dark); border-color: #fff; }
 .btn-dec[aria-pressed="true"].btn-no { background: #e5e7ef; color: #111; border-color: #fff; }
 .hint { padding: 16px; text-align: center; color: var(--muted); background: var(--panel); border-radius: 12px; }
+
+/* Menú del operador */
+.btn-menu { grid-column: 1 / -1; min-height: 52px; font-size: 18px; }
+dialog.menu { padding: 0; }
+.menu-head { display: flex; align-items: center; justify-content: space-between; padding: 12px 12px 4px 20px; }
+.menu-head h2 { margin: 0; }
+.menu-cerrar {
+  min-width: 48px; min-height: 48px; border: 0; border-radius: 12px;
+  background: transparent; color: #fff; font-size: 22px; cursor: pointer;
+}
+.menu-lista { list-style: none; margin: 0; padding: 8px 12px 16px; display: grid; gap: 10px; }
+.menu-item {
+  width: 100%; min-height: 64px; padding: 12px 16px; display: grid; gap: 4px; text-align: left;
+  background: var(--panel-2); color: #fff; border: 2px solid #4a5791; border-radius: 12px; cursor: pointer;
+  font-family: inherit;
+}
+.menu-item:disabled { opacity: .55; cursor: not-allowed; }
+.menu-titulo { font-size: 17px; font-weight: 800; letter-spacing: .5px; }
+.menu-desc { font-size: 14px; line-height: 1.35; color: var(--muted); }
+.menu-item-peligro { background: #3a1620; border-color: #c44; }
+.menu-item-peligro .menu-titulo { color: #ffb4b4; }

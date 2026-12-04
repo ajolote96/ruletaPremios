@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#0b1020">
   <meta name="robots" content="noindex">
   <title>Panel de operador · Ruleta</title>
-  <link rel="stylesheet" href="css/styles.css?v=4">
+  <link rel="stylesheet" href="css/styles.css?v=5">
 </head>
 <body class="page-operador">
 
@@ -38,12 +38,39 @@
         </div>
       </div>
       <div class="toolbar">
-        <button id="btnNueva" class="btn btn-secondary" type="button" aria-label="Nueva ronda">NUEVA RONDA</button>
-        <button id="btnImportar" class="btn btn-secondary" type="button" aria-label="Importar premios desde CSV">IMPORTAR CSV</button>
-        <button id="btnReiniciar" class="btn btn-danger btn-ancho" type="button" aria-label="Reiniciar ruleta">REINICIAR RULETA</button>
+        <button id="btnMenu" class="btn btn-secondary btn-menu" type="button"
+                aria-haspopup="dialog" aria-controls="dlgMenu" aria-label="Abrir menú de opciones">☰ MENÚ</button>
         <input id="fileCsv" type="file" accept=".csv,text/csv" hidden>
       </div>
     </header>
+
+    <!-- Menú de opciones del operador -->
+    <dialog id="dlgMenu" class="menu" aria-labelledby="menuTitulo">
+      <div class="menu-head">
+        <h2 id="menuTitulo">Menú</h2>
+        <button id="btnMenuCerrar" class="menu-cerrar" type="button" aria-label="Cerrar menú">✕</button>
+      </div>
+      <ul class="menu-lista" role="list">
+        <li>
+          <button id="btnNueva" class="menu-item" type="button">
+            <span class="menu-titulo">NUEVA RONDA</span>
+            <span class="menu-desc">Descarta el giro en curso si aún no se resolvió y deja la ruleta lista para el siguiente participante.</span>
+          </button>
+        </li>
+        <li>
+          <button id="btnImportar" class="menu-item" type="button">
+            <span class="menu-titulo">IMPORTAR CSV</span>
+            <span class="menu-desc">Carga la lista de premios desde un archivo .csv (numero,nombre,descripcion) y reemplaza la actual.</span>
+          </button>
+        </li>
+        <li>
+          <button id="btnReiniciar" class="menu-item menu-item-peligro" type="button">
+            <span class="menu-titulo">REINICIAR RULETA</span>
+            <span class="menu-desc">Todos los premios vuelven a estar disponibles y se borra el historial de rondas. Pide confirmación.</span>
+          </button>
+        </li>
+      </ul>
+    </dialog>
 
     <main class="op-main">
       <!-- Paso 1: ¿la ruleta que está girando da premio? (solo con una ronda en curso) -->
@@ -89,6 +116,6 @@
     </div>
   </dialog>
 
-  <script src="js/operador.js?v=4"></script>
+  <script src="js/operador.js?v=5"></script>
 </body>
 </html>

@@ -18,6 +18,7 @@
     panel: $('panel'), numGanador: $('numGanador'), chipEstado: $('chipEstado'), conn: $('conn'),
     btnSalir: $('btnSalir'), btnNueva: $('btnNueva'), btnImportar: $('btnImportar'), fileCsv: $('fileCsv'),
     btnReiniciar: $('btnReiniciar'), btnSi: $('btnSi'), btnNo: $('btnNo'),
+    btnMenu: $('btnMenu'), dlgMenu: $('dlgMenu'), btnMenuCerrar: $('btnMenuCerrar'),
     decision: $('decision'), listaWrap: $('listaWrap'), tituloLista: $('tituloLista'),
     lista: $('premios'), vacio: $('vacio'), contador: $('contador'), toast: $('toast'),
     seleccion: $('seleccion'), btnAsignar: $('btnAsignar'),
@@ -379,6 +380,22 @@
   function cerrarDialogo() {
     if (typeof el.dlg.close === 'function') el.dlg.close(); else el.dlg.removeAttribute('open');
   }
+
+  /* ---------------------------------------------------------------- Menú */
+  function abrirMenu() {
+    if (typeof el.dlgMenu.showModal === 'function') el.dlgMenu.showModal(); else el.dlgMenu.setAttribute('open', '');
+  }
+  function cerrarMenu() {
+    if (typeof el.dlgMenu.close === 'function') el.dlgMenu.close(); else el.dlgMenu.removeAttribute('open');
+  }
+  el.btnMenu.addEventListener('click', abrirMenu);
+  el.btnMenuCerrar.addEventListener('click', cerrarMenu);
+  // Al elegir una opción, el menú se cierra ANTES de ejecutarla (fase de captura)
+  el.dlgMenu.addEventListener('click', (e) => {
+    if (e.target.closest('.menu-item')) cerrarMenu();
+  }, true);
+  // Tocar fuera del menú (el fondo) también lo cierra
+  el.dlgMenu.addEventListener('click', (e) => { if (e.target === el.dlgMenu) cerrarMenu(); });
 
   el.btnImportar.addEventListener('click', () => el.fileCsv.click());
 
