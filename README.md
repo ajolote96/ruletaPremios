@@ -89,6 +89,7 @@ Reglas:
 - Separador coma o punto y coma; se toleran BOM, saltos de línea Windows (`\r\n`) y campos entre comillas (`"Hola, mundo"`).
 - `numero`: entero 1–99, sin duplicados. Filas con otro número se **rechazan**.
 - `nombre` obligatorio (máx. 100); `descripcion` máx. 255.
+- Las filas que solo traen número y nombre (descripción y ganador vacíos, p. ej. "24,Premio 24,," que Excel deja al borrar datos) **se omiten**: la ruleta queda con las filas que sí tienen premio.
 - Archivos de Excel en ANSI (Windows‑1252) se convierten solos a UTF‑8.
 - Máximo 256 KB. El servidor vuelve a validar todo (no confía en el cliente).
 

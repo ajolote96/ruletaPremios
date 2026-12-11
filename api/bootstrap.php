@@ -427,6 +427,7 @@ function parse_premios_csv(string $text): array
                                            $motivo = 'Número inválido o fuera de ' . NUMERO_MIN . '–' . NUMERO_MAX . '.'; }
         elseif (isset($vistos[(int)$numero])) { $motivo = 'Número duplicado.'; }
         elseif ($nombre === '')          { $motivo = 'El nombre está vacío.'; }
+        elseif ($desc === '' && $ganador === '') { $motivo = 'Fila sin premio (descripción y ganador vacíos): se omite.'; }
         elseif (ulen($nombre) > 100)     { $motivo = 'El nombre supera 100 caracteres.'; }
         elseif (ulen($desc) > 255)       { $motivo = 'La descripción supera 255 caracteres.'; }
         elseif (ulen($ganador) > 100)   { $motivo = 'El nombre del ganador supera 100 caracteres.'; }

@@ -403,6 +403,7 @@
       else if (!/^\d{1,2}$/.test(num) || Number(num) < 1 || Number(num) > 99) motivo = 'Número inválido o fuera de 1–99.';
       else if (vistos.has(Number(num))) motivo = 'Número duplicado.';
       else if (!nombre) motivo = 'El nombre está vacío.';
+      else if (!desc && !ganador) motivo = 'Fila sin premio (descripción y ganador vacíos): se omite.';
       else if (nombre.length > 100) motivo = 'El nombre supera 100 caracteres.';
       else if (desc.length > 255) motivo = 'La descripción supera 255 caracteres.';
       else if (ganador.length > 100) motivo = 'El nombre del ganador supera 100 caracteres.';
